@@ -47,6 +47,19 @@ it('renders the native doctor report and honors strict readiness', function (): 
         ->assertSuccessful();
 });
 
+it('warns without failing readiness when edits or restorations of approved comments skip moderator review', function (): void {
+    config(['nvl-comments.moderation.edited_status' => 'pending', 'nvl-comments.moderation.restored_status' => 'pending']);
+    expect(app(CommentsDoctor::class)->inspect()['moderation.review_after_change'])->toMatchArray(['severity' => 'warning', 'passed' => true]);
+
+    config(['nvl-comments.moderation.restored_status' => 'approved']);
+    $checks = app(CommentsDoctor::class)->inspect();
+
+    expect($checks['moderation.review_after_change'])->toMatchArray(['severity' => 'warning', 'passed' => false])
+        ->and($checks['moderation.review_after_change']['message'])->toContain('nvl-comments.moderation.restored_status')
+        ->not->toContain('edited_status')
+        ->and($checks['healthy'])->toBeTrue();
+});
+
 it('reports content limits above the body column capacity as invalid configuration', function (string $key, string $check): void {
     config([$key => 65_535]);
     expect(app(CommentsDoctor::class)->inspect()[$check])->toBeTrue();

@@ -229,7 +229,8 @@ class Comment extends Model implements Ownable
     /**
      * Force-delete the comment and everything its listeners remove in one transaction.
      * A veto on the comment or any descendant rolls the whole deletion back, and
-     * transaction-aware file effects run only after the outermost commit.
+     * transaction-aware file effects run only after the outermost commit. Removing a live
+     * reply decrements its parent's reply count, as deletion and anonymization do.
      *
      * The native return type is omitted so existing subclass overrides stay compatible.
      *
@@ -241,9 +242,13 @@ class Comment extends Model implements Ownable
 
         try {
             return $this->getConnection()->transaction(function () use ($vetoed): ?bool {
+                $parent = $this->lockLiveReplyParent();
                 $deleted = $this->forceDeleteWithEvents();
                 if ($deleted === false) {
                     throw $vetoed;
+                }
+                if ($parent instanceof self && $parent->reply_count > 0 && $parent->decrement('reply_count') !== 1) {
+                    throw new InvalidCommentLifecycleException('The parent comment reply counter could not be updated.');
                 }
 
                 return $deleted;
@@ -255,6 +260,28 @@ class Comment extends Model implements Ownable
 
             return false;
         }
+    }
+
+    /**
+     * Lock this comment and its parent in key order, as the writers do, and return the
+     * parent whose live reply count includes this comment.
+     */
+    private function lockLiveReplyParent(): ?self
+    {
+        $parentId = $this->getAttribute('parent_id');
+        if (! $this->exists || ! is_string($parentId)) {
+            return null;
+        }
+        $locked = $this->newQueryWithoutScopes()
+            ->whereKey([$this->id, $parentId])
+            ->orderBy($this->getKeyName())
+            ->lockForUpdate()
+            ->get()
+            ->keyBy($this->getKeyName());
+        $current = $locked->get($this->id);
+        $parent = $locked->get($parentId);
+
+        return $current instanceof self && ! $current->trashed() && $parent instanceof self ? $parent : null;
     }
 
     private function synchronizeIdentityFingerprints(): void

@@ -50,7 +50,7 @@ final readonly class CommentReader
         $identity = CommentActor::from($actor);
         $query = $this->reads->query($target, $identity, $audience, withTrashed: false);
         if ($parentId !== null) {
-            $this->reads->resolve($target, $parentId, $identity, $audience, CommentAbility::View, withTrashed: false);
+            $this->reads->assertThreadParent($target, $parentId);
             $query->where('parent_id', $parentId);
         } else {
             $query->whereNull('parent_id');

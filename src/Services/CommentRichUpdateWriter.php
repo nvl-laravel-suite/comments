@@ -9,13 +9,13 @@ use Nvl\Comments\Enums\CommentAbility;
 use Nvl\Comments\Enums\CommentAudience;
 use Nvl\Comments\Enums\CommentChangeOperation;
 use Nvl\Comments\Enums\CommentFormat;
-use Nvl\Comments\Enums\CommentStatus;
 use Nvl\Comments\Events\CommentChanged;
 use Nvl\Comments\Events\CommentMentionsChanged;
 use Nvl\Comments\Exceptions\InvalidCommentMutationException;
 use Nvl\Comments\Exceptions\StaleCommentException;
 use Nvl\Comments\Models\Comment;
 use Nvl\Comments\Models\CommentRevision;
+use Nvl\Comments\Support\CommentReviewStatus;
 use Nvl\Comments\Support\CommentsConfiguration;
 use Nvl\Comments\ValueObjects\CommentMentionContext;
 use Nvl\Support\Events\DomainEventDispatcher;
@@ -144,11 +144,6 @@ final readonly class CommentRichUpdateWriter
                         );
                     }
 
-                    $configuredStatus = config('nvl-comments.moderation.edited_status', 'pending');
-                    $status = is_string($configuredStatus)
-                        ? CommentStatus::tryFrom($configuredStatus)
-                        : null;
-
                     if (! $comment->fill([
                         'body' => $body,
                         'format' => CommentFormat::RichText,
@@ -156,7 +151,7 @@ final readonly class CommentRichUpdateWriter
                         'tags' => $tags,
                         'metadata' => $metadata,
                         'document' => $documentArray,
-                        'status' => $status ?? $comment->status,
+                        'status' => CommentReviewStatus::afterChange($comment->status, 'edited_status'),
                         'revision' => $comment->revision + 1,
                         'edited_at' => now(),
                         'edited_by_type' => $actor->type,

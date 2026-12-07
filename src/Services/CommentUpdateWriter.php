@@ -9,12 +9,12 @@ use Nvl\Comments\Enums\CommentAbility;
 use Nvl\Comments\Enums\CommentAudience;
 use Nvl\Comments\Enums\CommentChangeOperation;
 use Nvl\Comments\Enums\CommentFormat;
-use Nvl\Comments\Enums\CommentStatus;
 use Nvl\Comments\Events\CommentChanged;
 use Nvl\Comments\Exceptions\InvalidCommentMutationException;
 use Nvl\Comments\Exceptions\StaleCommentException;
 use Nvl\Comments\Models\Comment;
 use Nvl\Comments\Models\CommentRevision;
+use Nvl\Comments\Support\CommentReviewStatus;
 use Nvl\Comments\Support\CommentsConfiguration;
 use Nvl\Comments\Support\EncodedCommentContent;
 use Nvl\Support\Events\DomainEventDispatcher;
@@ -126,10 +126,6 @@ final readonly class CommentUpdateWriter
                         );
                     }
 
-                    $configuredStatus = config('nvl-comments.moderation.edited_status', 'pending');
-                    $status = is_string($configuredStatus)
-                        ? CommentStatus::tryFrom($configuredStatus)
-                        : null;
                     $attributes = [
                         'body' => $data['body'],
                         'format' => $format,
@@ -137,7 +133,7 @@ final readonly class CommentUpdateWriter
                         'tags' => $tags,
                         'metadata' => $metadata,
                         'document' => $encoded?->document,
-                        'status' => $status ?? $comment->status,
+                        'status' => CommentReviewStatus::afterChange($comment->status, 'edited_status'),
                         'revision' => $comment->revision + 1,
                         'edited_at' => now(),
                         'edited_by_type' => $actor->type,

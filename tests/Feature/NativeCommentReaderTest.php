@@ -6,6 +6,7 @@ use Illuminate\Auth\Access\AuthorizationException;
 use Illuminate\Contracts\Auth\Authenticatable;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Model;
+use Illuminate\Database\Eloquent\ModelNotFoundException;
 use Illuminate\Foundation\Testing\RefreshDatabaseState;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Str;
@@ -369,3 +370,42 @@ it('caps reply pages at the configured replies per page', function (): void {
     expect($reader->paginate($target, PublicActor::Anonymous, perPage: 50, parentId: $parent->id)->perPage())->toBe(2)
         ->and($reader->paginate($target, PublicActor::Anonymous, perPage: 50)->perPage())->toBe(50);
 });
+
+it('keeps the visible replies of a deleted, anonymized or hidden parent reachable without exposing the parent', function (string $state): void {
+    $target = TestCommentTarget::create(['name' => 'Article']);
+    $foreign = TestCommentTarget::create(['name' => 'Foreign article']);
+    $author = NativeCommentActor::create(['name' => 'Author']);
+    $replier = NativeCommentActor::create(['name' => 'Replier']);
+    $writer = app(CommentWriter::class);
+    $parent = $writer->create($target, ['body' => 'Original parent text'], $author);
+    $reply = $writer->create($target, ['body' => 'Approved reply', 'parentId' => $parent->id], $replier);
+    $foreignParent = $writer->create($foreign, ['body' => 'Foreign parent'], $author);
+    config(['nvl-comments.moderation.new_status' => 'pending']);
+    $writer->create($target, ['body' => 'Pending reply', 'parentId' => $parent->id], $replier, CommentAudience::Member);
+    $parent = $parent->fresh();
+
+    if ($state === 'deleted') {
+        expect($writer->delete($parent, $parent->revision, $author))->toBeTrue();
+    } else {
+        $authorization = app(CommentAuthorization::class);
+        $scope = app(CommentQueryScope::class);
+        $moderation = new NativeModerationPolicy;
+        app()->instance(CommentAuthorization::class, $moderation);
+        app()->instance(CommentQueryScope::class, $moderation);
+        $state === 'anonymized'
+            ? app(CommentWriter::class)->anonymize($parent, ['expected_revision' => $parent->revision, 'reason' => 'Privacy request'], SystemActor::Background)
+            : app(CommentModeration::class)->moderate($parent, ['status' => CommentStatus::Hidden, 'expected_revision' => $parent->revision], SystemActor::Background);
+        app()->instance(CommentAuthorization::class, $authorization);
+        app()->instance(CommentQueryScope::class, $scope);
+    }
+    $reader = app(CommentReader::class);
+    $public = $reader->paginate($target, PublicActor::Anonymous, parentId: $parent->id)->items();
+    $member = $reader->paginate($target, $replier, CommentAudience::Member, parentId: $parent->id)->items();
+
+    expect(array_column($public, 'id'))->toBe([$reply->id])
+        ->and($public[0]['parentId'])->toBe($parent->id)
+        ->and(array_column($member, 'body'))->toEqualCanonicalizing(['Approved reply', 'Pending reply'])
+        ->and(json_encode([$public, $member], JSON_THROW_ON_ERROR))->not->toContain('Original parent text')
+        ->and(fn () => $reader->paginate($target, PublicActor::Anonymous, parentId: $foreignParent->id))->toThrow(ModelNotFoundException::class)
+        ->and(fn () => $reader->paginate($target, PublicActor::Anonymous, parentId: (string) Str::uuid()))->toThrow(ModelNotFoundException::class);
+})->with(['deleted', 'anonymized', 'hidden']);

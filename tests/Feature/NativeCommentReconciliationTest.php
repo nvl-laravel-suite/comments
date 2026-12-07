@@ -179,3 +179,21 @@ it('retains native mutation locks through savepoint rollback until the source ro
         DB::purge($source);
     }
 });
+
+it('audits by default, guards production repairs and fails strictly while drift remains', function (): void {
+    $target = TestCommentTarget::create(['name' => 'Article']);
+    $comment = app(CommentWriter::class)->create($target, ['body' => 'Counted'], NativeCommentActor::create(['name' => 'Author']));
+    Comment::query()->whereKey($comment->id)->update(['reply_count' => 3]);
+
+    $this->artisan('nvl:comments:reconcile', ['--format' => 'json'])->assertSuccessful();
+    $this->artisan('nvl:comments:reconcile', ['--strict' => true, '--format' => 'json'])->assertFailed();
+    expect($comment->fresh()->reply_count)->toBe(3);
+
+    $this->app['env'] = 'production';
+    $this->artisan('nvl:comments:reconcile', ['--repair' => true, '--format' => 'json'])
+        ->expectsOutputToContain('--force option is required')->assertFailed();
+    expect($comment->fresh()->reply_count)->toBe(3);
+
+    $this->artisan('nvl:comments:reconcile', ['--repair' => true, '--force' => true, '--strict' => true, '--format' => 'json'])->assertSuccessful();
+    expect($comment->fresh()->reply_count)->toBe(0);
+});

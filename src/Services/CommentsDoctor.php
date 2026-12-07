@@ -845,6 +845,20 @@ final class CommentsDoctor
                     implode(', ', $migrationDuplicates),
                 ),
         ];
+        $unreviewedStatusKeys = array_values(array_filter(
+            ['edited_status', 'restored_status'],
+            static fn (string $key): bool => config("nvl-comments.moderation.{$key}") === CommentStatus::Approved->value,
+        ));
+        $checks['moderation.review_after_change'] = [
+            'severity' => 'warning',
+            'passed' => $unreviewedStatusKeys === [],
+            'message' => $unreviewedStatusKeys === []
+                ? 'Edited and restored approved comments do not skip moderator review.'
+                : sprintf(
+                    'nvl-comments.moderation.%s is approved: edited or restored approved comments are published without moderator review.',
+                    implode(' and nvl-comments.moderation.', $unreviewedStatusKeys),
+                ),
+        ];
 
         foreach (self::REQUIRED_COLUMNS as $key => $requiredColumns) {
             try {

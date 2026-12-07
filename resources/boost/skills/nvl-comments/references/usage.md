@@ -106,8 +106,9 @@ or dummy mutation-lock stores to bypass real production locking.
 Plain update requires body and integer `expected_revision`; optional fields are
 `format`, `locale`, `tags`, `metadata`. Omitted optional values retain their
 state; explicit nullable locale clears it, while array fields use their allowed
-array shapes rather than arbitrary nulls. Editing may reset moderation status to
-the configured edited status. Use `updateRich` for rich changes, with its own
+array shapes rather than arbitrary nulls. Editing or restoring an approved comment
+sets the configured edited/restored status; pending, rejected, hidden, spam and
+flagged comments keep their status until moderated. Use `updateRich` for rich changes, with its own
 closed document/revision schema. Delete/restore take expected revision separately;
 `restoreRevision` identifies both current comment and historical revision.
 
@@ -121,7 +122,9 @@ $latest = app(\Nvl\Comments\Services\CommentReader::class)
 ```
 
 Paginate returns a paginator of safe arrays, defaulting to roots; a parent ID
-selects that parent's visible replies. Reply counts are viewer/audience aware.
+selects that parent's visible replies. The parent must belong to the target, but a
+deleted, anonymized or moderated parent is a structural tombstone: its visible
+replies stay reachable and nothing of the parent is returned. Reply counts are viewer/audience aware.
 Latest is a safe array or null. History and reports have their own policy and
 projection; do not serialize native mutation models, stored actor identifiers,
 private metadata indexes or raw rich-document references to public clients.
@@ -163,7 +166,9 @@ every other transition, including any pin change, requires `Moderate`.
 
 Reader summaries expose `pinned` as a boolean. Thread/reply pagination places admitted visible pins first, with creation instant/UUID tie-breakers. `latest` and owner-batch latest rows remain chronological and expose the same flag; pinning never grants visibility.
 `report` accepts only `reason`, optional nullable `details`, and an identified
-Authenticatable actor; it creates/refreshes that actor's report. There is no
+Authenticatable actor; it creates that actor's report or refreshes it while open.
+Reporting again after a moderator resolved or dismissed it returns the reviewed
+report unchanged, without reopening, recounting or `CommentReported`. There is no
 caller `idempotency_key` field for reports. `resolveReport` accepts `status`,
 `expected_revision`, `resolution`; its revision protects the current comment,
 not a fabricated independent report revision. Open is not a resolved status.
@@ -186,7 +191,7 @@ must pass Associate/View/Download; public assets require explicit
 anonymization and reconciliation alike. Comments and Media need the same connection
 for atomic work. The host owns asset delivery, not invented package attachment routes.
 Force deletion removes replies and attachments in one transaction; any veto rolls
-all of it back.
+all of it back. Force-deleting a live reply decrements its parent's reply count.
 
 Set `nvl-comments.models.comment` before boot to a concrete native subclass.
 Keep UUID, required casts, content/document hooks, effective storage and ownership.

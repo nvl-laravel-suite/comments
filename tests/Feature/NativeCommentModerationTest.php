@@ -9,6 +9,7 @@ use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\ModelNotFoundException;
 use Illuminate\Database\Schema\Blueprint;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Event;
 use Illuminate\Support\Facades\Schema;
 use Illuminate\Support\Str;
 use Nvl\Comments\Contracts\CommentAuthorization;
@@ -17,6 +18,7 @@ use Nvl\Comments\Enums\CommentAbility;
 use Nvl\Comments\Enums\CommentAudience;
 use Nvl\Comments\Enums\CommentReportStatus;
 use Nvl\Comments\Enums\CommentStatus;
+use Nvl\Comments\Events\CommentReported;
 use Nvl\Comments\Exceptions\CommentIdempotencyConflictException;
 use Nvl\Comments\Exceptions\InvalidCommentMutationException;
 use Nvl\Comments\Models\Comment;
@@ -329,3 +331,86 @@ it('stages legacy comments with original thread IDs, reactions and moderation fa
         $target->delete();
     }
 });
+
+it('keeps a moderator decision when the author edits or restores the comment', function (string $operation, CommentStatus $decision, string $visibility): void {
+    config([
+        'nvl-comments.mentions.enabled' => true,
+        'nvl-comments.moderation.edited_status' => 'approved',
+        'nvl-comments.moderation.restored_status' => 'approved',
+    ]);
+    $target = TestCommentTarget::create(['name' => 'Article']);
+    $author = NativeCommentActor::create(['name' => 'Author']);
+    $writer = app(CommentWriter::class);
+    $comment = $writer->create($target, ['body' => 'First', 'visibility' => $visibility], $author, CommentAudience::Member);
+    $comment = $writer->update($comment, ['body' => 'Second', 'expected_revision' => $comment->revision], $author, CommentAudience::Member);
+    $authorization = app(CommentAuthorization::class);
+    $scope = app(CommentQueryScope::class);
+    $policy = new NativeModerationPolicy;
+    app()->instance(CommentAuthorization::class, $policy);
+    app()->instance(CommentQueryScope::class, $policy);
+    $comment = app(CommentModeration::class)->moderate($comment, ['status' => $decision, 'expected_revision' => $comment->revision], SystemActor::Background);
+    app()->instance(CommentAuthorization::class, $authorization);
+    app()->instance(CommentQueryScope::class, $scope);
+    $writer = app(CommentWriter::class);
+
+    $changed = match ($operation) {
+        'edit' => $writer->update($comment, ['body' => 'Edited', 'expected_revision' => $comment->revision], $author, CommentAudience::Member),
+        'rich edit' => $writer->updateRich($comment, ['document' => ['version' => 1, 'blocks' => [['type' => 'paragraph', 'children' => [['type' => 'text', 'text' => 'Edited']]]]], 'expected_revision' => $comment->revision], $author, CommentAudience::Member),
+        'revision restore' => $writer->restoreRevision($comment, CommentRevision::query()->where('comment_id', $comment->id)->sole(), $comment->revision, $author, CommentAudience::Member),
+        'restore' => $writer->delete($comment, $comment->revision, $author, CommentAudience::Member)
+            ? $writer->restore($comment->id, Comment::withTrashed()->findOrFail($comment->id)->revision, $author, CommentAudience::Member)
+            : null,
+    };
+
+    expect($changed?->fresh()->status)->toBe($decision);
+})->with(['edit', 'rich edit', 'revision restore', 'restore'])->with([
+    'private hidden' => [CommentStatus::Hidden, 'private'],
+    'private spam' => [CommentStatus::Spam, 'private'],
+    'public rejected' => [CommentStatus::Rejected, 'public'],
+]);
+
+it('returns only approved comments to the configured review status after an edit or restoration', function (): void {
+    config(['nvl-comments.moderation.new_status' => 'pending', 'nvl-comments.moderation.edited_status' => 'approved']);
+    $target = TestCommentTarget::create(['name' => 'Article']);
+    $author = NativeCommentActor::create(['name' => 'Author']);
+    $writer = app(CommentWriter::class);
+    $pending = $writer->create($target, ['body' => 'Awaiting review'], $author, CommentAudience::Member);
+
+    expect($writer->update($pending, ['body' => 'Still awaiting review', 'expected_revision' => $pending->revision], $author, CommentAudience::Member)->status)
+        ->toBe(CommentStatus::Pending);
+
+    config(['nvl-comments.moderation.new_status' => 'approved', 'nvl-comments.moderation.edited_status' => 'pending', 'nvl-comments.moderation.restored_status' => 'pending']);
+    $approved = $writer->create($target, ['body' => 'Published'], $author);
+    $edited = $writer->update($approved, ['body' => 'Changed', 'expected_revision' => $approved->revision], $author);
+    $approved = $writer->create($target, ['body' => 'Published again'], $author);
+    $writer->delete($approved, $approved->revision, $author);
+    $restored = $writer->restore($approved->id, Comment::withTrashed()->findOrFail($approved->id)->revision, $author);
+
+    expect($edited->status)->toBe(CommentStatus::Pending)
+        ->and($restored->status)->toBe(CommentStatus::Pending);
+});
+
+it('keeps a reviewed report closed when its reporter reports the comment again', function (CommentReportStatus $review): void {
+    Event::fake([CommentReported::class]);
+    $target = TestCommentTarget::create(['name' => 'Article']);
+    $author = NativeCommentActor::create(['name' => 'Author']);
+    $reporter = NativeCommentActor::create(['name' => 'Reporter']);
+    $comment = app(CommentWriter::class)->create($target, ['body' => 'Review me'], $author);
+    $report = app(CommentModeration::class)->report($comment, ['reason' => 'Abuse'], $reporter);
+    $authorization = app(CommentAuthorization::class);
+    $scope = app(CommentQueryScope::class);
+    $policy = new NativeModerationPolicy;
+    app()->instance(CommentAuthorization::class, $policy);
+    app()->instance(CommentQueryScope::class, $policy);
+    app(CommentModeration::class)->resolveReport($report, ['status' => $review, 'expected_revision' => $comment->fresh()->revision, 'resolution' => 'Reviewed'], SystemActor::Background);
+    app()->instance(CommentAuthorization::class, $authorization);
+    app()->instance(CommentQueryScope::class, $scope);
+
+    $again = app(CommentModeration::class)->report($comment, ['reason' => 'Still abusive', 'details' => 'Look again'], $reporter);
+
+    expect($again->id)->toBe($report->id)
+        ->and($again->fresh())->status->toBe($review)->reason->toBe('Abuse')->details->toBeNull()
+        ->resolution->toBe('Reviewed')->reviewed_by_type->toBe('system')->reviewed_at->not->toBeNull()
+        ->and($comment->fresh())->report_count->toBe(1)->open_report_count->toBe(0);
+    Event::assertDispatchedTimes(CommentReported::class, 1);
+})->with([CommentReportStatus::Resolved, CommentReportStatus::Dismissed]);

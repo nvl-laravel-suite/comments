@@ -30,7 +30,7 @@ Inject these services from the Laravel container. Inputs are native models, enum
 Before running the sample:
 
 - Mutation locks reject the `array`, `null` and `failover` cache drivers, and `file` unless `nvl-comments.mutation_lock.allow_local_store` is `true`. Replies, updates, deletes and reactions therefore throw under Laravel's stock test environment (`CACHE_STORE=array`). Select a shared store with `nvl-comments.locks.mutation.store`; `null` uses `cache.default`.
-- New comments are `pending` (`nvl-comments.moderation.new_status`) and the default policy shows `CommentAudience::Public` readers only approved comments, so `paginate` below returns an empty page until the comment is approved or `new_status` is `approved`.
+- New comments are `pending` (`nvl-comments.moderation.new_status`) and the default policy shows `CommentAudience::Public` readers only approved comments, so `paginate` below returns an empty page until the comment is approved or `new_status` is `approved`. Editing or restoring an approved comment sets `edited_status` or `restored_status`; pending, rejected, hidden, spam and flagged comments keep their status until moderated. The Doctor warns when either key is `approved`, because changed approved comments then skip review.
 - `createRich` and `updateRich` throw unless `nvl-comments.mentions.enabled` is `true`.
 
 ```php
@@ -63,9 +63,9 @@ Actor and target facts used for authorization reload from their writer connectio
 
 The `withNvlVisibleCommentCount` model scope accepts the same explicit native principals as the services: an authenticated model, `SystemActor::Background`, or `PublicActor::Anonymous`. It resolves the canonical actor internally and retains host scopes and selections.
 
-Reply pages (`paginate` with a `parentId`) are additionally capped by `nvl-comments.threading.maximum_replies_per_page`. `CommentMentions::suggest` uses `nvl-comments.mentions.suggestion_limit` when no limit is passed. Text inputs reject NUL bytes.
+Reply pages (`paginate` with a `parentId`) are additionally capped by `nvl-comments.threading.maximum_replies_per_page`. The parent must belong to the target, but a deleted, anonymized or moderated parent is a structural tombstone: its visible replies stay reachable and the page returns nothing of the parent itself. `CommentMentions::suggest` uses `nvl-comments.mentions.suggestion_limit` when no limit is passed. Text inputs reject NUL bytes.
 
-Moderation is authorized as `CommentAbility::Moderate`, except a request that only sets the `flagged` status without `pinned`, which is authorized as `CommentAbility::Flag`. Grant `Flag` to members who may flag but not approve, hide or pin. Moderation records the last approval separately from the current pin. A new approval stamps `approved_by_type`, `approved_by` and `approved_at`. Pinning stamps the matching `pinned_*` fields, and unpinning clears those fields. Existing records gain no inferred attribution. Flagged comments are confined to authorized management reads, including when a host query scope would otherwise return them.
+Moderation is authorized as `CommentAbility::Moderate`, except a request that only sets the `flagged` status without `pinned`, which is authorized as `CommentAbility::Flag`. Grant `Flag` to members who may flag but not approve, hide or pin. `report` creates one report per reporter, refreshed while it is open; once a moderator resolves or dismisses it, reporting again returns the reviewed report unchanged. Moderation records the last approval separately from the current pin. A new approval stamps `approved_by_type`, `approved_by` and `approved_at`. Pinning stamps the matching `pinned_*` fields, and unpinning clears those fields. Existing records gain no inferred attribution. Flagged comments are confined to authorized management reads, including when a host query scope would otherwise return them.
 
 `CommentHistoryMover::moveMany($actor, $sourceType, $targetType, $targets)` accepts Core owner declarations on the comment writer connection and a source-to-destination key map. Grant `CommentAbility::MoveHistory` for both the source and destination in the host policy. Each history moves once, including soft-deleted rows, with IDs, relationships, and timestamps preserved. The move joins the caller's database transaction.
 
@@ -91,7 +91,7 @@ Attachments live in the Media collection `nvl-comments.attachments.collection` (
 
 Confirm the list against GCT's upload validation; an association whose media type is not listed is reported by reconciliation.
 
-Force-deleting a comment removes its replies through Eloquent so every removed comment cleans up its Media attachments. The whole deletion runs in one transaction: a veto on the comment or any reply rolls everything back, and Media removes files only after the commit. That cleanup runs as `SystemActor::Background`; the host `MediaAuthorization` must admit it, otherwise the force delete fails.
+Force-deleting a comment removes its replies through Eloquent so every removed comment cleans up its Media attachments. Force-deleting a live reply decrements its parent's `reply_count`. The whole deletion runs in one transaction: a veto on the comment or any reply rolls everything back, and Media removes files only after the commit. That cleanup runs as `SystemActor::Background`; the host `MediaAuthorization` must admit it, otherwise the force delete fails.
 
 Idempotency digests and the metadata index are HMACs keyed by `nvl-comments.idempotency.digest_key` and `nvl-comments.metadata.digest_key`, which fall back to `APP_KEY`. Pin `NVL_COMMENTS_IDEMPOTENCY_DIGEST_KEY` to the current `APP_KEY` before rotating `APP_KEY`. After a change of the effective key, earlier idempotency keys are rejected as conflicts and `php artisan nvl:comments:reconcile --repair` rebuilds the metadata index.
 

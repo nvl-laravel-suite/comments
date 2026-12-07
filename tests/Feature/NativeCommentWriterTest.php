@@ -13,6 +13,7 @@ use Nvl\Comments\Contracts\CommentAuthorization;
 use Nvl\Comments\Contracts\CommentQueryScope;
 use Nvl\Comments\Enums\CommentAudience;
 use Nvl\Comments\Enums\CommentChangeOperation;
+use Nvl\Comments\Enums\CommentStatus;
 use Nvl\Comments\Enums\CommentVisibility;
 use Nvl\Comments\Events\CommentChanged;
 use Nvl\Comments\Events\CommentReactionChanged;
@@ -190,6 +191,59 @@ it('deletes a comment through the native revision contract', function (): void {
     $restored = $writer->restore($comment->id, $deleted->revision, $actor, CommentAudience::Public);
     expect($restored->trashed())->toBeFalse();
 });
+
+it('decrements the parent reply count only when a live reply is force-deleted', function (): void {
+    $target = TestCommentTarget::create(['name' => 'Article']);
+    $actor = NativeCommentActor::create(['name' => 'Author']);
+    $writer = app(CommentWriter::class);
+    $parent = $writer->create($target, ['body' => 'Parent'], $actor);
+    $live = $writer->create($target, ['body' => 'Live reply', 'parentId' => $parent->id], $actor);
+    $deleted = $writer->create($target, ['body' => 'Deleted reply', 'parentId' => $parent->id], $actor);
+    $writer->delete($deleted, $deleted->revision, $actor);
+    expect($parent->fresh()->reply_count)->toBe(1);
+
+    expect(Comment::withTrashed()->findOrFail($deleted->id)->forceDelete())->toBeTrue()
+        ->and($parent->fresh()->reply_count)->toBe(1);
+    expect($live->fresh()->forceDelete())->toBeTrue()
+        ->and($parent->fresh()->reply_count)->toBe(0)
+        ->and(app(CommentStateReconciler::class)->reconcile($target, 10)['replyCountMismatches'])->toBe(0);
+});
+
+it('rejects replies nested beyond the configured maximum depth', function (): void {
+    config(['nvl-comments.threading.maximum_depth' => 1]);
+    $target = TestCommentTarget::create(['name' => 'Article']);
+    $actor = NativeCommentActor::create(['name' => 'Author']);
+    $writer = app(CommentWriter::class);
+    $root = $writer->create($target, ['body' => 'Root'], $actor);
+    $reply = $writer->create($target, ['body' => 'Reply', 'parentId' => $root->id], $actor);
+
+    expect($reply->depth)->toBe(1)
+        ->and(fn () => $writer->create($target, ['body' => 'Too deep', 'parentId' => $reply->id], $actor))
+        ->toThrow(InvalidCommentMutationException::class, 'configured depth of 1')
+        ->and(Comment::query()->count())->toBe(2);
+});
+
+it('lets authors delete and restore their comments only while the moderation settings allow it', function (string $setting): void {
+    config(["nvl-comments.moderation.{$setting}" => false, 'nvl-comments.moderation.restored_status' => 'approved']);
+    $target = TestCommentTarget::create(['name' => 'Article']);
+    $actor = NativeCommentActor::create(['name' => 'Author']);
+    $writer = app(CommentWriter::class);
+    $comment = $writer->create($target, ['body' => 'Mine'], $actor);
+
+    if ($setting === 'allow_author_delete') {
+        expect(fn () => $writer->delete($comment, $comment->revision, $actor))->toThrow(AuthorizationException::class)
+            ->and($comment->fresh()->trashed())->toBeFalse();
+
+        return;
+    }
+    $writer->delete($comment, $comment->revision, $actor);
+    $deleted = Comment::withTrashed()->findOrFail($comment->id);
+
+    expect(fn () => $writer->restore($comment->id, $deleted->revision, $actor))->toThrow(AuthorizationException::class)
+        ->and($deleted->fresh()->trashed())->toBeTrue();
+    config(["nvl-comments.moderation.{$setting}" => true]);
+    expect($writer->restore($comment->id, $deleted->revision, $actor)->status)->toBe(CommentStatus::Approved);
+})->with(['allow_author_delete', 'allow_author_restore']);
 
 it('preserves a previous revision when the author updates content', function (): void {
     $target = TestCommentTarget::create(['name' => 'Article']);

@@ -11,13 +11,13 @@ use Nvl\Comments\Enums\CommentAbility;
 use Nvl\Comments\Enums\CommentAudience;
 use Nvl\Comments\Enums\CommentChangeOperation;
 use Nvl\Comments\Enums\CommentFormat;
-use Nvl\Comments\Enums\CommentStatus;
 use Nvl\Comments\Events\CommentChanged;
 use Nvl\Comments\Events\CommentMentionsChanged;
 use Nvl\Comments\Exceptions\InvalidCommentLifecycleException;
 use Nvl\Comments\Exceptions\StaleCommentException;
 use Nvl\Comments\Models\Comment;
 use Nvl\Comments\Models\CommentRevision;
+use Nvl\Comments\Support\CommentReviewStatus;
 use Nvl\Comments\Support\CommentsConfiguration;
 use Nvl\Support\Events\DomainEventDispatcher;
 use Nvl\Support\Ownership\Contracts\OwnershipBoundary;
@@ -151,13 +151,6 @@ final readonly class CommentRevisionRestorer
                             );
                         }
 
-                        $configuredStatus = config(
-                            'nvl-comments.moderation.edited_status',
-                            CommentStatus::Pending->value,
-                        );
-                        $status = is_string($configuredStatus)
-                            ? CommentStatus::tryFrom($configuredStatus)
-                            : null;
                         $restoredDocument = null;
                         $restoredBody = $revision->body;
                         $encodedSource = $revision->format !== CommentFormat::RichText && is_string($revision->document['codec'] ?? null)
@@ -186,7 +179,7 @@ final readonly class CommentRevisionRestorer
                             'document' => $restoredDocument === null
                                 ? $encodedSource
                                 : $this->documents->toArray($restoredDocument),
-                            'status' => $status ?? $comment->status,
+                            'status' => CommentReviewStatus::afterChange($comment->status, 'edited_status'),
                             'revision' => $comment->revision + 1,
                             'edited_at' => now(),
                             'edited_by_type' => $actor->type,

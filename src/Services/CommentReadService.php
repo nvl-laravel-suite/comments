@@ -166,6 +166,26 @@ final readonly class CommentReadService
     }
 
     /**
+     * Confirm that a reply page parent exists on the target, whatever its lifecycle or moderation state.
+     *
+     * The parent only anchors the page, so a deleted, anonymized or moderated parent acts as a
+     * structural tombstone: nothing of it is read, and each reply keeps its own audience predicates.
+     */
+    public function assertThreadParent(Model $target, string $parentId): void
+    {
+        $identity = CommentTargetIdentifier::canonical($target);
+        $exists = $this->boundary->query(CommentModelRegistry::query()->useWritePdo(), 'comments.comments')
+            ->withTrashed()
+            ->where('commentable_identity_hash', CommentIdentity::pair($identity['type'], $identity['id']))
+            ->whereKey($this->identifier($parentId))
+            ->exists();
+
+        if (! $exists) {
+            throw (new ModelNotFoundException)->setModel(Comment::class, [$parentId]);
+        }
+    }
+
+    /**
      * Bootstrap a stored target identity, then complete comment resolution through the scope.
      */
     public function resolveById(

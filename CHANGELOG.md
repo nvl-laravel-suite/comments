@@ -5,6 +5,17 @@ All notable changes to `nvl/comments` are documented here.
 
 ## [Unreleased]
 
+### Fixed
+
+- Reply pages of a deleted, anonymized or moderated parent return the parent's visible replies instead of throwing `ModelNotFoundException`. The parent acts as a structural tombstone: it must still belong to the target, and nothing of it is returned. Deleting one root used to make every reply below it unreachable.
+- Editing or restoring a comment no longer overrides moderation. Only an approved comment takes `edited_status` or `restored_status`; pending, rejected, hidden, spam and flagged comments keep their status. An author could previously move a hidden or spam comment back to pending, or approve it when those keys were `approved`.
+- Reporting a comment again after a moderator resolved or dismissed the report returns the reviewed report unchanged. It used to reopen the report, erase the review, count it as open again and dispatch `CommentReported` again.
+- Force-deleting a live reply decrements its parent's `reply_count`, as deletion and anonymization do.
+
+### Added
+
+- `nvl:comments:doctor` warns (`moderation.review_after_change`) when `edited_status` or `restored_status` is `approved`. The warning does not affect `healthy` or `--strict`.
+
 ## [7.5.0] - 2026-11-17
 
 ### Fixed

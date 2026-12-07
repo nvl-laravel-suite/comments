@@ -9,11 +9,11 @@ use Illuminate\Support\Facades\DB;
 use Nvl\Comments\Enums\CommentAbility;
 use Nvl\Comments\Enums\CommentAudience;
 use Nvl\Comments\Enums\CommentChangeOperation;
-use Nvl\Comments\Enums\CommentStatus;
 use Nvl\Comments\Events\CommentChanged;
 use Nvl\Comments\Exceptions\InvalidCommentLifecycleException;
 use Nvl\Comments\Exceptions\StaleCommentException;
 use Nvl\Comments\Models\Comment;
+use Nvl\Comments\Support\CommentReviewStatus;
 use Nvl\Comments\Support\CommentsConfiguration;
 use Nvl\Support\Events\DomainEventDispatcher;
 use Nvl\Support\Ownership\Contracts\OwnershipBoundary;
@@ -131,15 +131,8 @@ final readonly class CommentRestorationWriter
                             );
                         }
 
-                        $configuredStatus = config(
-                            'nvl-comments.moderation.restored_status',
-                            CommentStatus::Pending->value,
-                        );
-                        $status = is_string($configuredStatus)
-                            ? CommentStatus::tryFrom($configuredStatus)
-                            : null;
                         $comment->forceFill([
-                            'status' => $status ?? CommentStatus::Pending,
+                            'status' => CommentReviewStatus::afterChange($comment->status, 'restored_status'),
                             'revision' => $comment->revision + 1,
                             'restored_at' => now(),
                             'restored_by_type' => $actor->type,

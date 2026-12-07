@@ -19,7 +19,7 @@ use Nvl\Support\Events\DomainEventDispatcher;
 use Nvl\Support\Ownership\Contracts\OwnershipBoundary;
 
 /**
- * Creates or refreshes one actor's report without count inflation.
+ * Creates or refreshes one actor's open report without count inflation.
  *
  * @internal
  */
@@ -37,6 +37,9 @@ final readonly class CommentReportWriter
 
     /**
      * Create or refresh one identified actor's report for a comment.
+     *
+     * A resolved or dismissed report keeps the moderator's review: reporting again returns
+     * it unchanged instead of reopening it, recounting it or announcing it again.
      *
      * @param  array<string, mixed>  $data
      */
@@ -106,8 +109,11 @@ final readonly class CommentReportWriter
                         );
                     }
 
+                    if ($report !== null && $report->status !== CommentReportStatus::Open) {
+                        return $report;
+                    }
+
                     if ($report !== null
-                        && $report->status === CommentReportStatus::Open
                         && $report->reason === $data['reason']
                         && $report->details === $data['details']
                         && $report->reviewed_by_type === null
@@ -118,7 +124,6 @@ final readonly class CommentReportWriter
                     }
 
                     $created = $report === null;
-                    $wasOpen = $report?->status === CommentReportStatus::Open;
                     $report ??= new CommentReport;
                     $report->fill([
                         'comment_id' => $comment->id,
@@ -139,20 +144,10 @@ final readonly class CommentReportWriter
                         );
                     }
 
-                    if ($created) {
-                        $saved = $comment->fill([
-                            'report_count' => $comment->report_count + 1,
-                            'open_report_count' => $comment->open_report_count + 1,
-                        ])->save();
-                    } elseif (! $wasOpen) {
-                        $saved = $comment->fill([
-                            'open_report_count' => $comment->open_report_count + 1,
-                        ])->save();
-                    } else {
-                        $saved = true;
-                    }
-
-                    if (! $saved) {
+                    if ($created && ! $comment->fill([
+                        'report_count' => $comment->report_count + 1,
+                        'open_report_count' => $comment->open_report_count + 1,
+                    ])->save()) {
                         throw new InvalidCommentMutationException(
                             'The comment report counters could not be updated.',
                         );
