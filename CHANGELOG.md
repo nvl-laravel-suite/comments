@@ -5,6 +5,8 @@ All notable changes to `nvl/comments` are documented here.
 
 ## [Unreleased]
 
+## [7.5.1] - 2026-12-07
+
 ### Fixed
 
 - Reply pages of a deleted, anonymized or moderated parent return the parent's visible replies instead of throwing `ModelNotFoundException`. The parent acts as a structural tombstone: it must still belong to the target, and nothing of it is returned. Deleting one root used to make every reply below it unreachable.
@@ -15,6 +17,12 @@ All notable changes to `nvl/comments` are documented here.
 ### Added
 
 - `nvl:comments:doctor` warns (`moderation.review_after_change`) when `edited_status` or `restored_status` is `approved`. The warning does not affect `healthy` or `--strict`.
+
+<!-- NVL GENERATED CHANGES START -->
+### Changed
+
+- Waves 1-3 correctness, security, curl reuse, and skill fixes across 15 packages
+<!-- NVL GENERATED CHANGES END -->
 
 ## [7.5.0] - 2026-11-17
 
