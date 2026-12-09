@@ -24,7 +24,6 @@ use Nvl\Comments\Support\CommentIdentity;
 use Nvl\Comments\Support\CommentsConfiguration;
 use Nvl\Support\Enums\SystemActor;
 use Nvl\Support\Events\DomainEventDispatcher;
-use Nvl\Support\Ownership\Contracts\OwnershipBoundary;
 
 /**
  * Irreversibly anonymizes one comment while retaining thread and audit structure.
@@ -45,7 +44,6 @@ final readonly class CommentAnonymizer
         private CommentMentionWriter $mentions,
         private CommentReadService $reads,
         private CommentTargetLocator $targets,
-        private OwnershipBoundary $boundary,
         private DomainEventDispatcher $domainEvents,
     ) {}
 
@@ -143,7 +141,7 @@ final readonly class CommentAnonymizer
                         $mediaIds,
                     ): Comment {
                         sort($lockIds, SORT_STRING);
-                        $lockedComments = $this->boundary->query(CommentModelRegistry::query(), 'comments.comments')
+                        $lockedComments = CommentModelRegistry::query()
                             ->withTrashed()
                             ->whereKey($lockIds)
                             ->orderBy('id')

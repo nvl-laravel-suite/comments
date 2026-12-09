@@ -14,11 +14,9 @@ use Nvl\Comments\Contracts\CommentMentionUrlResolver;
 use Nvl\Comments\Contracts\ViewerIndependentCommentMentionResource;
 use Nvl\Comments\Enums\CommentMentionState;
 use Nvl\Comments\Exceptions\InvalidCommentMutationException;
-use Nvl\Comments\Ownership\CommentsOwnership;
 use Nvl\Comments\Support\CommentsConfiguration;
 use Nvl\Comments\ValueObjects\CommentMentionContext;
 use Nvl\Support\Contracts\TextMatcher;
-use Nvl\Support\Ownership\Contracts\OwnershipBoundary;
 use Throwable;
 
 /**
@@ -126,12 +124,6 @@ final class CommentMentionResourceRegistry
         bool $public = false,
     ): void {
         $this->assertNewAlias($alias);
-
-        if (! is_string($resolver) && CommentsOwnership::active()) {
-            throw new InvalidArgumentException(
-                'Enabled tenant mention resources must register a resolver class.',
-            );
-        }
 
         if (is_string($resolver)
             && ! is_a($resolver, CommentMentionResourceResolver::class, true)) {
@@ -508,7 +500,6 @@ final class CommentMentionResourceRegistry
             authorization: $authorization,
             textMatcher: $this->container->make(TextMatcher::class),
             urlResolver: $urlResolver,
-            boundary: $this->container->make(OwnershipBoundary::class),
         );
     }
 

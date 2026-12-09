@@ -16,9 +16,7 @@ use Illuminate\Support\Facades\DB;
 use Nvl\Comments\Exceptions\CommentMutationBusyException;
 use Nvl\Comments\Exceptions\CommentMutationLockConfigurationException;
 use Nvl\Comments\Models\Comment;
-use Nvl\Comments\Ownership\CommentsOwnership;
 use Nvl\Comments\Support\CommentMutationLockConfiguration;
-use Nvl\Support\Ownership\Contracts\OwnershipBoundary;
 use Throwable;
 
 /**
@@ -48,7 +46,6 @@ final class CommentMutationLock
     public function __construct(
         private readonly Closure $transactions,
         private readonly CommentMutationLockStore $store,
-        private readonly OwnershipBoundary $boundary,
     ) {}
 
     /**
@@ -218,11 +215,7 @@ final class CommentMutationLock
 
     private function lockKey(string $commentId): string
     {
-        $identity = CommentsOwnership::active()
-            ? $this->boundary->key('comments.comments', 'mutation:'.$commentId)
-            : $commentId;
-
-        return 'nvl:comments:mutation:'.hash('sha256', $identity);
+        return 'nvl:comments:mutation:'.hash('sha256', $commentId);
     }
 
     /**

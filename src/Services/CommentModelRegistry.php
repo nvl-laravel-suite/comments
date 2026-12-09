@@ -7,12 +7,14 @@ namespace Nvl\Comments\Services;
 use Illuminate\Container\Container;
 use Illuminate\Contracts\Config\Repository;
 use Illuminate\Database\Eloquent\Builder;
+use Illuminate\Database\Eloquent\Model;
+use InvalidArgumentException;
 use Nvl\Comments\Exceptions\InvalidCommentMutationException;
 use Nvl\Comments\Models\Comment;
-use Nvl\Support\Models\ConfiguredModelRegistration;
+use Nvl\Support\Models\ConfiguredModelResolver;
 use Nvl\Support\OwnerRegistry;
-use Nvl\Support\Ownership\Contracts\OwnershipWriter;
-use Nvl\Support\Ownership\Exceptions\OwnershipConfigurationInvalid;
+use ReflectionClass;
+use ReflectionMethod;
 
 /**
  * Resolves the one configured Comment extension through the shared native model identity.
@@ -21,33 +23,19 @@ use Nvl\Support\Ownership\Exceptions\OwnershipConfigurationInvalid;
  */
 final class CommentModelRegistry
 {
-    /** @var ConfiguredModelRegistration<Comment> */
-    private readonly ConfiguredModelRegistration $registration;
+    /** @var class-string<Comment>|null */
+    private ?string $definition = null;
+
+    private bool $validated = false;
 
     /** Retain deployment configuration and the shared identity registry. */
     public function __construct(
-        Repository $configuration,
-        OwnerRegistry $identities,
-    ) {
-        $this->registration = new ConfiguredModelRegistration(
-            $configuration,
-            $identities,
-            'nvl-comments.models.comment',
-            Comment::class,
-            'comments.comments',
-            static function (string $class): void {
-                if (! in_array($class::ownershipDefinition()->strategy, ['unscoped', 'inherited'], true)) {
-                    throw new OwnershipConfigurationInvalid('Comments require unscoped storage or canonical target inheritance.');
-                }
-                if ($class::ownershipDefinition()->strategy === 'inherited' && $class::ownershipDefinition()->relation !== 'commentable') {
-                    throw new OwnershipConfigurationInvalid('Comments must inherit their canonical target.');
-                }
-            },
-        );
-    }
+        private readonly Repository $configuration,
+        private readonly OwnerRegistry $identities,
+    ) {}
 
     /**
-     * Resolve and freeze the concrete Comment class before resource compilation.
+     * Resolve and freeze the concrete Comment class.
      *
      * @internal
      *
@@ -55,7 +43,18 @@ final class CommentModelRegistry
      */
     public function prepare(): string
     {
-        return $this->registration->prepare();
+        if ($this->definition !== null) {
+            return $this->definition;
+        }
+        $configured = $this->configuration->get('nvl-comments.models.comment', Comment::class);
+        if (! is_string($configured) || ! is_a($configured, Model::class, true) || ! is_a($configured, Comment::class, true)
+            || ! (new ReflectionClass($configured))->isInstantiable()) {
+            throw new InvalidArgumentException('Comment model configuration must name a concrete Comment subclass.');
+        }
+        $class = (new ConfiguredModelResolver)->resolve($configured, Comment::class);
+        $this->identities->registerReplacement('comments.comments', Comment::class, $class);
+
+        return $this->definition = $class;
     }
 
     /** Validate native capabilities after Laravel installs Eloquent's dispatcher.
@@ -63,7 +62,13 @@ final class CommentModelRegistry
      */
     public function commentClass(): string
     {
-        return $this->registration->modelClass();
+        $class = $this->prepare();
+        if (! $this->validated) {
+            $this->assertCapabilities(new $class, new Comment);
+            $this->validated = true;
+        }
+
+        return $class;
     }
 
     /**
@@ -99,14 +104,12 @@ final class CommentModelRegistry
      */
     public static function create(array $attributes): Comment
     {
-        return app(OwnershipWriter::class)->create(self::modelClass(), static function (array $ownership) use ($attributes): Comment {
-            $model = self::newInstance();
-            if (! $model->forceFill([...$attributes, ...$ownership])->save()) {
-                throw new InvalidCommentMutationException('The comment could not be created.');
-            }
+        $model = self::newInstance();
+        if (! $model->forceFill($attributes)->save()) {
+            throw new InvalidCommentMutationException('The comment could not be created.');
+        }
 
-            return $model;
-        });
+        return $model;
     }
 
     /**
@@ -119,5 +122,24 @@ final class CommentModelRegistry
     public static function query(): Builder
     {
         return self::newInstance()->newQuery();
+    }
+
+    /** Validate required casts, canonical query hooks, and native UUID identity. */
+    private function assertCapabilities(Comment $configured, Comment $base): void
+    {
+        foreach ($base->getCasts() as $attribute => $cast) {
+            if (($configured->getCasts()[$attribute] ?? null) !== $cast) {
+                throw new InvalidArgumentException('Configured models must retain required package casts.');
+            }
+        }
+        foreach (['save', 'delete', 'increment', 'decrement', 'incrementQuietly', 'decrementQuietly', 'incrementOrDecrement', 'incrementEach', 'decrementEach', 'incrementEachQuietly', 'decrementEachQuietly', 'incrementOrDecrementEach', 'newQueryForRestoration', 'newQuery', 'newModelQuery', 'registerGlobalScopes', 'newEloquentBuilder', 'newInstance', 'newFromBuilder', 'getConnection'] as $method) {
+            if ((new ReflectionMethod($configured, $method))->getDeclaringClass()->getName()
+                !== (new ReflectionMethod($base, $method))->getDeclaringClass()->getName()) {
+                throw new InvalidArgumentException('Configured models must retain canonical query and persistence hooks.');
+            }
+        }
+        if ($configured->getKeyName() !== $base->getKeyName() || $configured->getKeyType() !== 'string' || $configured->getIncrementing()) {
+            throw new InvalidArgumentException('Configured models must retain native UUID identity.');
+        }
     }
 }

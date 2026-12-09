@@ -12,14 +12,12 @@ use Nvl\Comments\Enums\CommentAudience;
 use Nvl\Comments\Exceptions\CommentTargetNotFoundException;
 use Nvl\Comments\Exceptions\InvalidCommentMutationException;
 use Nvl\Comments\Models\Comment;
-use Nvl\Comments\Ownership\CommentsOwnership;
 use Nvl\Comments\Support\CommentBatchOwnerAdmission;
 use Nvl\Comments\Support\CommentIdentity;
 use Nvl\Comments\Support\CommentsConfiguration;
 use Nvl\Comments\Support\CommentTargetIdentifier;
 use Nvl\Support\Enums\SystemActor;
 use Nvl\Support\OwnerRegistry;
-use Nvl\Support\Ownership\Contracts\OwnershipBoundary;
 
 /**
  * Reassigns complete comment threads during an authorized owner merge.
@@ -30,8 +28,8 @@ use Nvl\Support\Ownership\Contracts\OwnershipBoundary;
  */
 final readonly class CommentHistoryMover
 {
-    /** Use canonical model declarations and the same partition boundary as normal writers. */
-    public function __construct(private OwnerRegistry $owners, private OwnershipBoundary $boundary, private CommentAccessService $access) {}
+    /** Use canonical model declarations and the same query rules as normal writers. */
+    public function __construct(private OwnerRegistry $owners, private CommentAccessService $access) {}
 
     /**
      * Move each original source history once, including deleted rows, inside the writer transaction.
@@ -114,11 +112,7 @@ final readonly class CommentHistoryMover
     /** @param Identity $identity */
     private function lockOwner(Model $prototype, array $identity): Model
     {
-        $query = $prototype->newQuery()->useWritePdo();
-        if (CommentsOwnership::active()) {
-            $query = $this->boundary->query($query, CommentsOwnership::resource($prototype));
-        }
-        $owner = $query->lockForUpdate()->find(CommentTargetIdentifier::storedKey($prototype, $identity['id']));
+        $owner = $prototype->newQuery()->useWritePdo()->lockForUpdate()->find(CommentTargetIdentifier::storedKey($prototype, $identity['id']));
         if (! $owner instanceof Model || CommentTargetIdentifier::canonical($owner) !== ['type' => $identity['type'], 'id' => $identity['id']]) {
             throw CommentTargetNotFoundException::forIdentifier($identity['type'], $identity['id']);
         }
@@ -148,7 +142,7 @@ final readonly class CommentHistoryMover
      */
     private function comments(array $identity): Builder
     {
-        $query = $this->boundary->query(CommentModelRegistry::query()->useWritePdo(), 'comments.comments')
+        $query = CommentModelRegistry::query()->useWritePdo()
             ->withTrashed()->where('commentable_identity_hash', $identity['hash']);
         CommentBatchOwnerAdmission::exact($query, 'commentable_type', $identity['type']);
         CommentBatchOwnerAdmission::exact($query, 'commentable_id', $identity['id']);

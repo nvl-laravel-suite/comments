@@ -58,9 +58,9 @@ Choose exactly one migration owner before the first migration:
 php artisan vendor:publish --tag=nvl-comments-migrations --no-interaction
 ```
 
-Publish migrations once during initial setup. Laravel retimestamps published migrations; publishing again can create duplicate dated copies even without `--force`. Update config or skills with their separate tags, and avoid a blanket `--provider` publication after migration setup. Do not run both vendor and host migration copies. Keep applied history intact; evolve an installed schema with a new reviewed host migration. Preserve required keys, unique constraints, indexes, ownership declarations and transaction connection.
+Publish migrations once during initial setup. Laravel retimestamps published migrations; publishing again can create duplicate dated copies even without `--force`. Update config or skills with their separate tags, and avoid a blanket `--provider` publication after migration setup. Do not run both vendor and host migration copies. Keep applied history intact; evolve an installed schema with a new reviewed host migration. Preserve required keys, unique constraints, indexes, and transaction connection.
 
-Configure `nvl-comments.connection` and supported table mappings before migrations, together with any host model declarations. Publication does not create tables, establish actor policy, admit an owner or prove native Ownership adoption.
+Configure `nvl-comments.connection` and supported table mappings before migrations, together with any host model declarations. Publication does not create tables or establish actor policy.
 
 ## Artisan operations
 
@@ -74,7 +74,6 @@ These commands are registered by Composer-discovered package providers. Feature-
 Installing an optional library does not grant a policy decision or automatically enable an integration. The manifest suggests:
 
 - `nvl/media`: Enables private authorized comment attachments, signed asset delivery, and historical attachment cleanup.
-- `nvl/ownership`: Adds optional model-declared ownership, isolation, adoption and captured worker contexts.
 
 ## Verify the consumer
 

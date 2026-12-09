@@ -16,7 +16,6 @@ use Nvl\Comments\Models\CommentReport;
 use Nvl\Comments\Support\CommentIdentity;
 use Nvl\Comments\Support\CommentsConfiguration;
 use Nvl\Support\Events\DomainEventDispatcher;
-use Nvl\Support\Ownership\Contracts\OwnershipBoundary;
 
 /**
  * Creates or refreshes one actor's open report without count inflation.
@@ -31,7 +30,6 @@ final readonly class CommentReportWriter
         private CommentMutationLock $mutationLock,
         private CommentReadService $reads,
         private CommentTargetLocator $targets,
-        private OwnershipBoundary $boundary,
         private DomainEventDispatcher $domainEvents,
     ) {}
 
@@ -96,7 +94,7 @@ final readonly class CommentReportWriter
                         $audience,
                         asNotFound: $audience !== CommentAudience::Management,
                     );
-                    $report = $this->boundary->query(CommentReport::query(), 'comments.reports')->where([
+                    $report = CommentReport::query()->where([
                         'comment_id' => $comment->id,
                         'reporter_identity_hash' => $reporterIdentityHash,
                     ])->lockForUpdate()->first();

@@ -15,7 +15,6 @@ use Nvl\Comments\Exceptions\StaleCommentException;
 use Nvl\Comments\Models\Comment;
 use Nvl\Comments\Support\CommentsConfiguration;
 use Nvl\Support\Events\DomainEventDispatcher;
-use Nvl\Support\Ownership\Contracts\OwnershipBoundary;
 
 /**
  * Owns the atomic deletion lifecycle for native writes.
@@ -37,7 +36,6 @@ final readonly class CommentDeletionWriter
         private CommentMutationLock $mutationLock,
         private CommentReadService $reads,
         private CommentTargetLocator $targets,
-        private OwnershipBoundary $boundary,
         private DomainEventDispatcher $domainEvents,
     ) {}
 
@@ -72,7 +70,7 @@ final readonly class CommentDeletionWriter
                         $lockIds,
                     ): bool {
                         sort($lockIds, SORT_STRING);
-                        $lockedComments = $this->boundary->query(CommentModelRegistry::query(), 'comments.comments')
+                        $lockedComments = CommentModelRegistry::query()
                             ->withTrashed()
                             ->whereKey($lockIds)
                             ->orderBy('id')

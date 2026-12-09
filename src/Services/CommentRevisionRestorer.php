@@ -20,7 +20,6 @@ use Nvl\Comments\Models\CommentRevision;
 use Nvl\Comments\Support\CommentReviewStatus;
 use Nvl\Comments\Support\CommentsConfiguration;
 use Nvl\Support\Events\DomainEventDispatcher;
-use Nvl\Support\Ownership\Contracts\OwnershipBoundary;
 
 /**
  * Restores historical comment content as a new optimistic revision.
@@ -42,7 +41,6 @@ final readonly class CommentRevisionRestorer
         private CommentMetadataIndexWriter $metadataIndex,
         private CommentReadService $reads,
         private CommentTargetLocator $targets,
-        private OwnershipBoundary $boundary,
         private DomainEventDispatcher $domainEvents,
     ) {}
 
@@ -108,7 +106,7 @@ final readonly class CommentRevisionRestorer
                         if (! Str::isUuid($revisionId)) {
                             throw (new ModelNotFoundException)->setModel(CommentRevision::class, [$revisionId]);
                         }
-                        $revision = $this->boundary->query(CommentRevision::query(), 'comments.revisions')
+                        $revision = CommentRevision::query()
                             ->where('comment_id', $comment->id)
                             ->whereKey($revisionId)
                             ->lockForUpdate()

@@ -7,7 +7,6 @@ namespace Nvl\Comments\Services;
 use Illuminate\Support\Str;
 use Nvl\Comments\Models\Comment;
 use Nvl\Comments\Models\CommentMention;
-use Nvl\Support\Ownership\Contracts\OwnershipBoundary;
 
 /**
  * Synchronizes current normalized mention rows from canonical documents.
@@ -21,7 +20,6 @@ final readonly class CommentMentionWriter
      */
     public function __construct(
         private CommentDocumentNormalizer $documents,
-        private OwnershipBoundary $boundary,
     ) {}
 
     /**
@@ -31,7 +29,7 @@ final readonly class CommentMentionWriter
      */
     public function synchronize(Comment $comment, ?array $document): void
     {
-        $this->boundary->query(CommentMention::query(), 'comments.mentions')
+        CommentMention::query()
             ->where('comment_id', $comment->id)->delete();
 
         if ($document === null) {
@@ -44,7 +42,6 @@ final readonly class CommentMentionWriter
         foreach ($this->documents->references($document) as $reference) {
             $rows[] = [
                 'id' => (string) Str::uuid(),
-                ...$this->boundary->attributes('comments.mentions'),
                 'comment_id' => $comment->id,
                 'token_id' => $reference['tokenId'],
                 'resource_alias' => $reference['resourceAlias'],
@@ -61,7 +58,7 @@ final readonly class CommentMentionWriter
         }
 
         if ($rows !== []) {
-            $this->boundary->query(CommentMention::query(), 'comments.mentions')->insert($rows);
+            CommentMention::query()->insert($rows);
         }
     }
 
@@ -70,7 +67,7 @@ final readonly class CommentMentionWriter
      */
     public function delete(Comment $comment): void
     {
-        $this->boundary->query(CommentMention::query(), 'comments.mentions')
+        CommentMention::query()
             ->where('comment_id', $comment->id)->delete();
     }
 
@@ -82,7 +79,7 @@ final readonly class CommentMentionWriter
     public function removals(Comment $comment): array
     {
         $identities = [];
-        $mentions = $this->boundary->query(CommentMention::query(), 'comments.mentions')
+        $mentions = CommentMention::query()
             ->where('comment_id', $comment->id)
             ->orderBy('position')
             ->orderBy('token_id')

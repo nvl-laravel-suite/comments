@@ -15,11 +15,8 @@ use Nvl\Comments\Contracts\CommentMentionUrlResolver;
 use Nvl\Comments\Contracts\ViewerIndependentCommentMentionResource;
 use Nvl\Comments\Enums\CommentMentionState;
 use Nvl\Comments\Exceptions\InvalidCommentMutationException;
-use Nvl\Comments\Ownership\CommentsOwnership;
 use Nvl\Comments\ValueObjects\CommentMentionContext;
 use Nvl\Support\Contracts\TextMatcher;
-use Nvl\Support\Ownership\Contracts\OwnershipBoundary;
-use Nvl\Support\Ownership\Services\OwnershipResourceRegistry;
 
 /**
  * Resolves one declaratively registered Eloquent mention resource.
@@ -43,7 +40,6 @@ final readonly class EloquentCommentMentionResourceResolver implements CommentMe
         private CommentMentionResourceAuthorization $authorization,
         private TextMatcher $textMatcher,
         private ?CommentMentionUrlResolver $urlResolver = null,
-        private ?OwnershipBoundary $boundary = null,
     ) {}
 
     /**
@@ -60,7 +56,7 @@ final readonly class EloquentCommentMentionResourceResolver implements CommentMe
         $keys = in_array(HasUuids::class, class_uses_recursive($model), true)
             ? array_values(array_filter($ids, Str::isUuid(...)))
             : $ids;
-        $query = $this->resourceQuery($model, $context)->whereKey($keys);
+        $query = $model->newQuery()->whereKey($keys);
         $this->authorization->scope($query, $context);
         $authorized = $query
             ->select($this->selectedFields($model, $key))
@@ -93,7 +89,7 @@ final readonly class EloquentCommentMentionResourceResolver implements CommentMe
     ): Collection {
         $model = new $this->modelClass;
         $key = $model->getKeyName();
-        $builder = $this->resourceQuery($model, $context);
+        $builder = $model->newQuery();
         $this->authorization->scope($builder, $context);
         $builder->where(function (Builder $search) use ($query): void {
             foreach ($this->searchableFields as $field) {
@@ -115,19 +111,6 @@ final readonly class EloquentCommentMentionResourceResolver implements CommentMe
             ->values();
     }
 
-    /** @return Builder<Model> */
-    private function resourceQuery(Model $model, CommentMentionContext $context): Builder
-    {
-        $query = $model->newQuery();
-        if (! CommentsOwnership::declared()) {
-            return $query;
-        }
-
-        return ($this->boundary ?? throw new InvalidCommentMutationException(
-            'Ownership boundary is required for owned mention resources.',
-        ))->query($query, CommentsOwnership::resource($model));
-    }
-
     /**
      * Return the minimum selected field list for one live resource projection.
      *
@@ -136,18 +119,6 @@ final readonly class EloquentCommentMentionResourceResolver implements CommentMe
     private function selectedFields(Model $model, string $key): array
     {
         $fields = [$key, $this->labelField, ...$this->exposedFields];
-
-        if (CommentsOwnership::declared() && config('nvl-ownership.enabled') === true) {
-            $definition = app(OwnershipResourceRegistry::class)->forModel($model);
-            if ($definition->ownership->strategy !== 'unscoped') {
-                $fields[] = 'owner_scope_key';
-                if ($definition->ownership->strategy === 'column' && is_string($definition->ownership->foreignKey)) {
-                    $fields[] = $definition->ownership->foreignKey;
-                } elseif ($definition->ownership->strategy === 'captured') {
-                    $fields[] = 'owner_reference';
-                }
-            }
-        }
 
         return array_values(array_unique(array_map(
             static fn (string $field): string => str_contains($field, '.') ? $field : $model->qualifyColumn($field),

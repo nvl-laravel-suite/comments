@@ -15,7 +15,6 @@ use Nvl\Comments\Enums\CommentAudience;
 use Nvl\Comments\Exceptions\InvalidCommentMutationException;
 use Nvl\Comments\Integrations\MediaCommentRelations;
 use Nvl\Comments\Models\Comment;
-use Nvl\Comments\Ownership\CommentsOwnership;
 use Nvl\Comments\Support\CommentsConfiguration;
 use Nvl\Media\Contracts\MediaAuthorization;
 use Nvl\Media\Enums\MediaAbility;
@@ -27,7 +26,6 @@ use Nvl\Media\Services\MediaModelRegistry;
 use Nvl\Media\Support\MediaActors;
 use Nvl\Support\Enums\SystemActor;
 use Nvl\Support\Integrations\OptionalIntegration;
-use Nvl\Support\Ownership\Contracts\OwnershipBoundary;
 
 /**
  * Comment-authorized association operations over the optional native Media service.
@@ -41,7 +39,6 @@ final readonly class CommentAttachments
         private CommentMutationLock $locks,
         private CommentReadService $reads,
         private CommentTargetLocator $targets,
-        private OwnershipBoundary $boundary,
         private OptionalIntegration $integrations,
     ) {}
 
@@ -53,7 +50,6 @@ final readonly class CommentAttachments
     ): MediaAssociation {
         $this->requireMedia();
         $actor = MediaActors::assert($actor);
-        CommentsOwnership::assertAttachmentSupport();
         $commentId = $comment instanceof Comment ? $comment->id : $comment;
         $mediaId = $media instanceof Media ? $media->id : $media;
         $identity = CommentActor::from($actor);
@@ -73,7 +69,7 @@ final readonly class CommentAttachments
                 if (! Str::isUuid($mediaId)) {
                     throw (new ModelNotFoundException)->setModel(Media::class, [$mediaId]);
                 }
-                $media = $this->boundary->query(MediaModelRegistry::query(), 'media.assets')->lockForUpdate()->findOrFail($mediaId);
+                $media = MediaModelRegistry::query()->lockForUpdate()->findOrFail($mediaId);
                 $authorization = app(MediaAuthorization::class);
                 foreach ([MediaAbility::Associate, MediaAbility::View, MediaAbility::Download] as $ability) {
                     if (! $authorization->allows($actor, $ability, $media, $comment)) {
@@ -117,7 +113,6 @@ final readonly class CommentAttachments
     ): bool {
         $this->requireMedia();
         $actor = MediaActors::assert($actor);
-        CommentsOwnership::assertAttachmentSupport();
         $commentId = $comment instanceof Comment ? $comment->id : $comment;
         $identity = CommentActor::from($actor);
 
@@ -127,7 +122,7 @@ final readonly class CommentAttachments
             if (! Str::isUuid($associationId)) {
                 return false;
             }
-            $association = $this->boundary->query(MediaAssociation::query(), 'media.associations')
+            $association = MediaAssociation::query()
                 ->whereKey($associationId)
                 ->where('associable_type', $comment->getMorphClass())
                 ->where('associable_id', $comment->id)

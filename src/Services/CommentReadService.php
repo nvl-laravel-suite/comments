@@ -17,7 +17,6 @@ use Nvl\Comments\Exceptions\CommentTargetNotFoundException;
 use Nvl\Comments\Models\Comment;
 use Nvl\Comments\Support\CommentIdentity;
 use Nvl\Comments\Support\CommentTargetIdentifier;
-use Nvl\Support\Ownership\Contracts\OwnershipBoundary;
 
 /**
  * Builds target-bound comment reads with trusted authorization scoping.
@@ -30,7 +29,6 @@ final readonly class CommentReadService
         private CommentQueryScope $queryScope,
         private CommentAccessService $access,
         private CommentTargetLocator $targets,
-        private OwnershipBoundary $boundary,
     ) {}
 
     /**
@@ -174,7 +172,7 @@ final readonly class CommentReadService
     public function assertThreadParent(Model $target, string $parentId): void
     {
         $identity = CommentTargetIdentifier::canonical($target);
-        $exists = $this->boundary->query(CommentModelRegistry::query()->useWritePdo(), 'comments.comments')
+        $exists = CommentModelRegistry::query()->useWritePdo()
             ->withTrashed()
             ->where('commentable_identity_hash', CommentIdentity::pair($identity['type'], $identity['id']))
             ->whereKey($this->identifier($parentId))
@@ -197,7 +195,7 @@ final readonly class CommentReadService
         bool $lockForUpdate = false,
     ): Comment {
         $commentId = $this->identifier($comment);
-        $unscopedComment = $this->boundary->query(CommentModelRegistry::query(), 'comments.comments')
+        $unscopedComment = CommentModelRegistry::query()
             ->withTrashed()
             ->findOrFail($commentId);
 
@@ -247,7 +245,7 @@ final readonly class CommentReadService
     ): Builder {
         $identity = CommentTargetIdentifier::canonical($target);
 
-        $query = $this->boundary->query(CommentModelRegistry::query()->useWritePdo(), 'comments.comments')
+        $query = CommentModelRegistry::query()->useWritePdo()
             ->when($withTrashed, static fn (Builder $query): Builder => $query->withTrashed())
             ->where(
                 'commentable_identity_hash',

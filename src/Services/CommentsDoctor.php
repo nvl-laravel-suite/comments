@@ -17,7 +17,6 @@ use Nvl\Comments\Enums\CommentFormat;
 use Nvl\Comments\Enums\CommentStatus;
 use Nvl\Comments\Integrations\MediaCommentRelations;
 use Nvl\Comments\Models\Comment;
-use Nvl\Comments\Ownership\CommentsOwnership;
 use Nvl\Comments\Support\CommentMutationLockConfiguration;
 use Nvl\Comments\Support\CommentsConfiguration;
 use Nvl\Media\Models\Media;
@@ -913,18 +912,11 @@ final class CommentsDoctor
             }
         }
 
-        $ownershipAdopted = $this->ownershipAdopted($tableColumns[CommentsTables::Comments]);
-
         foreach (self::REQUIRED_INDEXES as $key => $requiredIndexes) {
             foreach ($requiredIndexes as $name => $definition) {
-                $requiredIndexColumns = $key === CommentsTables::Comments
-                    && $name === 'idempotency_unique'
-                    && $ownershipAdopted
-                    ? ['owner_scope_key', 'idempotency_key']
-                    : $definition['columns'];
                 $indexReady = $this->indexReady(
                     $tableIndexes[$key],
-                    $requiredIndexColumns,
+                    $definition['columns'],
                     $definition['unique'] ?? false,
                     $definition['primary'] ?? false,
                 );
@@ -1816,22 +1808,6 @@ final class CommentsDoctor
         }
 
         return $table;
-    }
-
-    /**
-     * @param  array<string, mixed>  $commentsColumns
-     */
-    private function ownershipAdopted(array $commentsColumns): bool
-    {
-        if (! isset($commentsColumns['owner_scope_key'])) {
-            return false;
-        }
-
-        try {
-            return CommentsOwnership::declared();
-        } catch (Throwable) {
-            return false;
-        }
     }
 
     /**

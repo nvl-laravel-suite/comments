@@ -16,7 +16,6 @@ use Nvl\Comments\Enums\CommentStatus;
 use Nvl\Comments\Enums\CommentVisibility;
 use Nvl\Comments\Exceptions\InvalidCommentMutationException;
 use Nvl\Comments\Models\CommentReaction;
-use Nvl\Comments\Ownership\CommentsOwnership;
 use Nvl\Comments\Support\CommentIdentity;
 use Nvl\Comments\Support\CommentTargetIdentifier;
 use Nvl\Comments\Support\EncodedCommentContent;
@@ -99,9 +98,6 @@ final readonly class CommentSchemaAdopter
     private function admit(CommentActor $actor, array $source): array
     {
         $this->access->authorize(CommentAbility::AdoptHistory, $actor, audience: CommentAudience::Management);
-        if (CommentsOwnership::declared()) {
-            throw new InvalidCommentMutationException('Stage standalone comments before the native Ownership adoption process.');
-        }
         if (array_diff(array_keys($source), ['connection', 'actor_type', 'actor_types', 'owner_types']) !== []) {
             throw new InvalidCommentMutationException('Unsupported legacy comment source option.');
         }

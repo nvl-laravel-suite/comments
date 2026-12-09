@@ -17,7 +17,6 @@ use Nvl\Comments\Exceptions\StaleCommentException;
 use Nvl\Comments\Models\CommentReport;
 use Nvl\Comments\Support\CommentsConfiguration;
 use Nvl\Support\Events\DomainEventDispatcher;
-use Nvl\Support\Ownership\Contracts\OwnershipBoundary;
 
 /**
  * Resolves or dismisses one report through moderator authorization.
@@ -33,7 +32,6 @@ final readonly class CommentReportResolver
         private CommentMutationLock $mutationLock,
         private CommentReadService $reads,
         private CommentTargetLocator $targets,
-        private OwnershipBoundary $boundary,
         private DomainEventDispatcher $domainEvents,
     ) {}
 
@@ -72,7 +70,7 @@ final readonly class CommentReportResolver
         if (! Str::isUuid($reportId)) {
             throw (new ModelNotFoundException)->setModel(CommentReport::class, [$reportId]);
         }
-        $commentId = $this->boundary->query(CommentReport::query(), 'comments.reports')
+        $commentId = CommentReport::query()
             ->findOrFail($reportId)->comment_id;
 
         return $this->mutationLock->execute(
@@ -106,7 +104,7 @@ final readonly class CommentReportResolver
                         throw StaleCommentException::forComment($comment->id);
                     }
 
-                    $report = $this->boundary->query(CommentReport::query(), 'comments.reports')
+                    $report = CommentReport::query()
                         ->whereKey($reportId)
                         ->where('comment_id', $comment->id)
                         ->lockForUpdate()

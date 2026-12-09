@@ -194,14 +194,13 @@ Force deletion removes replies and attachments in one transaction; any veto roll
 all of it back. Force-deleting a live reply decrements its parent's reply count.
 
 Set `nvl-comments.models.comment` before boot to a concrete native subclass.
-Keep UUID, required casts, content/document hooks, effective storage and ownership.
-Ownership is either unscoped or inherited through the canonical `commentable`
-relation. History, reports and reactions remain fixed package models. Extend
+Keep UUID, required casts, content/document hooks and effective storage.
+History, reports and reactions remain fixed package models. Extend
 listeners with observers/bootable traits and keep parent native hooks.
 
 Mutations own source-connection transactions, pessimistic/distributed mutation
 locks, optimistic revisions and outer-commit events. Audience/query scopes remain
-nested inside canonical target and Ownership predicates; loose OR predicates must
+nested inside canonical target predicates; loose OR predicates must
 not cross targets. `withNvlVisibleCommentCount` and batch/correlated reads also take explicit
 canonical actors. Test these boundaries, report uniqueness, rich privacy,
 idempotency, revision restoration, Media absence and enclosing rollback. Map safe

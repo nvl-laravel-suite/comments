@@ -4,7 +4,6 @@ declare(strict_types=1);
 
 namespace Nvl\Comments\Models;
 
-use Illuminate\Container\Container;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Collection;
 use Illuminate\Database\Eloquent\Concerns\HasUuids;
@@ -24,15 +23,12 @@ use Nvl\Comments\Enums\CommentFormat;
 use Nvl\Comments\Enums\CommentStatus;
 use Nvl\Comments\Enums\CommentVisibility;
 use Nvl\Comments\Exceptions\InvalidCommentLifecycleException;
-use Nvl\Comments\Ownership\CommentGraphOwnership;
 use Nvl\Comments\Relations\CommentTargetMorphTo;
 use Nvl\Comments\Services\CommentModelRegistry;
 use Nvl\Comments\Support\CommentIdentity;
 use Nvl\Comments\Support\CommentsConfiguration;
 use Nvl\Media\Models\MediaAssociation;
 use Nvl\Support\Config\PackageStorage;
-use Nvl\Support\Ownership\Contracts\Ownable;
-use Nvl\Support\Ownership\Traits\HasOwnership;
 
 /**
  * Polymorphic user-authored comment or reply.
@@ -121,12 +117,11 @@ use Nvl\Support\Ownership\Traits\HasOwnership;
  * @nvl-consumer-read updated_at
  * @nvl-consumer-read deleted_at
  */
-class Comment extends Model implements Ownable
+class Comment extends Model
 {
     /** @use HasFactory<CommentFactory> */
     use HasFactory;
 
-    use HasOwnership { save as private saveOwned; }
     use HasUuids;
     use SoftDeletes { forceDelete as private forceDeleteWithEvents; }
 
@@ -219,11 +214,7 @@ class Comment extends Model implements Ownable
     {
         $this->synchronizeIdentityFingerprints();
 
-        return $this->getConnection()->transaction(function () use ($options): bool {
-            Container::getInstance()->make(CommentGraphOwnership::class)->assertHierarchy($this);
-
-            return $this->saveOwned($options);
-        });
+        return parent::save($options);
     }
 
     /**

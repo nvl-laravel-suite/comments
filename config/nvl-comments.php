@@ -9,7 +9,6 @@ use Nvl\Comments\Services\ConfiguredCommentAuthorization;
 /** Complete runtime defaults; publication sections are declared in ../resources/config/sections.json. */
 return [
     'models' => ['comment' => Comment::class],
-    'ownership' => ['target_resources' => []],
 
     'connection' => null,
 

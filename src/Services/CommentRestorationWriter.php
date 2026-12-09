@@ -16,7 +16,6 @@ use Nvl\Comments\Models\Comment;
 use Nvl\Comments\Support\CommentReviewStatus;
 use Nvl\Comments\Support\CommentsConfiguration;
 use Nvl\Support\Events\DomainEventDispatcher;
-use Nvl\Support\Ownership\Contracts\OwnershipBoundary;
 
 /**
  * Restores one soft-deleted comment without reviving an invalid reply branch.
@@ -35,7 +34,6 @@ final readonly class CommentRestorationWriter
         private CommentMutationLock $mutationLock,
         private CommentReadService $reads,
         private CommentTargetLocator $targets,
-        private OwnershipBoundary $boundary,
         private DomainEventDispatcher $domainEvents,
     ) {}
 
@@ -70,7 +68,7 @@ final readonly class CommentRestorationWriter
                         $lockIds,
                     ): Comment {
                         sort($lockIds, SORT_STRING);
-                        $lockedComments = $this->boundary->query(CommentModelRegistry::query(), 'comments.comments')
+                        $lockedComments = CommentModelRegistry::query()
                             ->withTrashed()
                             ->whereKey($lockIds)
                             ->orderBy('id')

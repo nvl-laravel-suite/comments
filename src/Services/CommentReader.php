@@ -19,7 +19,6 @@ use Nvl\Comments\Models\CommentRevision;
 use Nvl\Comments\Support\CommentsConfiguration;
 use Nvl\Support\Enums\PublicActor;
 use Nvl\Support\Enums\SystemActor;
-use Nvl\Support\Ownership\Contracts\OwnershipBoundary;
 
 /**
  * Audience-scoped native comment reads and bounded owner summaries.
@@ -34,7 +33,6 @@ final readonly class CommentReader
         private CommentReadService $reads,
         private CommentTargetLocator $targets,
         private CommentMetadataRegistry $metadata,
-        private OwnershipBoundary $boundary,
         private CommentMentionProjectionFactory $projections,
     ) {}
 
@@ -123,7 +121,7 @@ final readonly class CommentReader
             asNotFound: $audience !== CommentAudience::Management,
         );
 
-        $page = $this->boundary->query(CommentRevision::query(), 'comments.revisions')
+        $page = CommentRevision::query()
             ->where('comment_id', $comment->id)
             ->orderByDesc('revision')->orderByDesc('id')
             ->paginate($this->pageSize($perPage));
@@ -164,7 +162,7 @@ final readonly class CommentReader
             context: ['operation' => 'list_reports'],
         );
 
-        return $this->boundary->query(CommentReport::query(), 'comments.reports')
+        return CommentReport::query()
             ->where('comment_id', $comment->id)
             ->orderByDesc('created_at')->orderByDesc('id')
             ->paginate($this->pageSize($perPage))

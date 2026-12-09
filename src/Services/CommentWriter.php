@@ -22,7 +22,6 @@ use Nvl\Comments\Exceptions\InvalidCommentLifecycleException;
 use Nvl\Comments\Exceptions\InvalidCommentMutationException;
 use Nvl\Comments\Models\Comment;
 use Nvl\Comments\Models\CommentRevision;
-use Nvl\Comments\Ownership\CommentsOwnership;
 use Nvl\Comments\Support\CommentsConfiguration;
 use Nvl\Comments\Support\CommentTargetIdentifier;
 use Nvl\Comments\Support\EncodedCommentContent;
@@ -30,7 +29,6 @@ use Nvl\Comments\ValueObjects\CommentMentionContext;
 use Nvl\Support\Enums\PublicActor;
 use Nvl\Support\Enums\SystemActor;
 use Nvl\Support\Events\DomainEventDispatcher;
-use Nvl\Support\Ownership\Contracts\OwnershipBoundary;
 
 /**
  * Owns atomic native comment creation and delegates lifecycle mutations to the
@@ -60,7 +58,6 @@ final readonly class CommentWriter
         private CommentMutationLock $mutationLock,
         private CommentReadService $reads,
         private CommentTargetLocator $targets,
-        private OwnershipBoundary $boundary,
         private DomainEventDispatcher $domainEvents,
     ) {}
 
@@ -302,7 +299,7 @@ final readonly class CommentWriter
                             $targetIdentity = CommentTargetIdentifier::canonical($canonicalTarget);
                             $existing = $idempotencyKey === null
                                 ? null
-                                : $this->boundary->query(CommentModelRegistry::query(), 'comments.comments')
+                                : CommentModelRegistry::query()
                                     ->withTrashed()
                                     ->where('idempotency_key', $idempotencyKey)
                                     ->lockForUpdate()
@@ -496,7 +493,7 @@ final readonly class CommentWriter
                         throw $exception;
                     }
 
-                    $existing = $this->boundary->query(CommentModelRegistry::query(), 'comments.comments')
+                    $existing = CommentModelRegistry::query()
                         ->withTrashed()
                         ->where('idempotency_key', $idempotencyKey)
                         ->first();
@@ -527,19 +524,12 @@ final readonly class CommentWriter
     }
 
     /**
-     * Load the canonical target from its writer, inside the ownership boundary, so a stale
-     * replica on a separate target connection can never admit creation or keyed replay.
+     * Load the canonical target from its writer so a stale replica on a separate target
+     * connection can never admit creation or keyed replay.
      */
     private function writerTarget(Model $targetPrototype, int|string $targetLookupKey, bool $lock): ?Model
     {
         $targetQuery = $targetPrototype->newQuery();
-
-        if (CommentsOwnership::active()) {
-            $targetQuery = $this->boundary->query(
-                $targetQuery,
-                CommentsOwnership::resource($targetPrototype),
-            );
-        }
 
         $targetQuery->useWritePdo();
 

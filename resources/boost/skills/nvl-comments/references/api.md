@@ -457,9 +457,8 @@ public static function tryFrom(string|int $value): ?static
 ## Nvl\Comments\Events\CommentChanged
 
 ```text
-final class Nvl\Comments\Events\CommentChanged implements Nvl\Support\Contracts\DomainEvent, Nvl\Support\Ownership\Contracts\OwnershipQueuedJob
+final class Nvl\Comments\Events\CommentChanged implements Nvl\Support\Contracts\DomainEvent
 public function __construct(string $commentId, string $targetType, string $targetId, Nvl\Comments\Enums\CommentChangeOperation $operation, int $revision, Nvl\Comments\Services\CommentActor $actor, int $schemaVersion=1): mixed
-public function ownershipJobEnvelope(): Nvl\Support\Ownership\ValueObjects\OwnershipJobEnvelope
 public function schemaVersion(): int
 public readonly array $actor
 @var array{type: ?string, id: ?string, system: bool}
@@ -474,11 +473,10 @@ public readonly string $targetType
 ## Nvl\Comments\Events\CommentMentionsChanged
 
 ```text
-final class Nvl\Comments\Events\CommentMentionsChanged implements Nvl\Support\Contracts\DomainEvent, Nvl\Support\Ownership\Contracts\OwnershipQueuedJob
+final class Nvl\Comments\Events\CommentMentionsChanged implements Nvl\Support\Contracts\DomainEvent
 public function __construct(string $commentId, string $targetType, string $targetId, int $revision, array $added, array $removed, int $schemaVersion=1): mixed
 @param list<array{resourceAlias: string, resourceId: string, tokenId: string}> $added
 @param list<array{resourceAlias: string, resourceId: string, tokenId: string}> $removed
-public function ownershipJobEnvelope(): Nvl\Support\Ownership\ValueObjects\OwnershipJobEnvelope
 public function schemaVersion(): int
 public readonly array $added
 @param list<array{resourceAlias: string, resourceId: string, tokenId: string}> $added
@@ -494,9 +492,8 @@ public readonly string $targetType
 ## Nvl\Comments\Events\CommentReactionChanged
 
 ```text
-final class Nvl\Comments\Events\CommentReactionChanged implements Nvl\Support\Contracts\DomainEvent, Nvl\Support\Ownership\Contracts\OwnershipQueuedJob
+final class Nvl\Comments\Events\CommentReactionChanged implements Nvl\Support\Contracts\DomainEvent
 public function __construct(string $commentId, string $type, bool $active, Nvl\Comments\Services\CommentActor $actor, int $schemaVersion=1): mixed
-public function ownershipJobEnvelope(): Nvl\Support\Ownership\ValueObjects\OwnershipJobEnvelope
 public function schemaVersion(): int
 public readonly bool $active
 public readonly array $actor
@@ -509,9 +506,8 @@ public readonly string $type
 ## Nvl\Comments\Events\CommentReported
 
 ```text
-final class Nvl\Comments\Events\CommentReported implements Nvl\Support\Contracts\DomainEvent, Nvl\Support\Ownership\Contracts\OwnershipQueuedJob
+final class Nvl\Comments\Events\CommentReported implements Nvl\Support\Contracts\DomainEvent
 public function __construct(string $commentId, string $reportId, Nvl\Comments\Services\CommentActor $actor, int $schemaVersion=1): mixed
-public function ownershipJobEnvelope(): Nvl\Support\Ownership\ValueObjects\OwnershipJobEnvelope
 public function schemaVersion(): int
 public readonly array $actor
 @var array{type: ?string, id: ?string, system: bool}
@@ -687,17 +683,12 @@ public function translationParameters(): array
 ## Nvl\Comments\Models\Comment
 
 ```text
-class Nvl\Comments\Models\Comment extends Illuminate\Database\Eloquent\Model implements Nvl\Support\Ownership\Contracts\Ownable
+class Nvl\Comments\Models\Comment extends Illuminate\Database\Eloquent\Model
 public function commentable(): Illuminate\Database\Eloquent\Relations\MorphTo
 @return MorphTo<Model, $this>
 resolved @return Illuminate\Database\Eloquent\Relations\MorphTo<Illuminate\Database\Eloquent\Model, $this>
-public function delete(): mixed
-@return ($this is Pivot ? (bool | int | null) : (bool | null))
-resolved @return ($this is Illuminate\Database\Eloquent\Relations\Pivot ? (bool | int | null) : (bool | null))
 public function forceDelete(): mixed
 @return (bool | null)
-public function fresh(mixed $with=[]): ?static
-@param (array<array-key, mixed> | string) $with
 public function getConnectionName(): ?string
 public function getTable(): string
 public function mentions(): Illuminate\Database\Eloquent\Relations\HasMany
@@ -706,19 +697,12 @@ resolved @return Illuminate\Database\Eloquent\Relations\HasMany<Nvl\Comments\Mod
 public function metadataValues(): Illuminate\Database\Eloquent\Relations\HasMany
 @return HasMany<CommentMetadataValue, $this>
 resolved @return Illuminate\Database\Eloquent\Relations\HasMany<Nvl\Comments\Models\CommentMetadataValue, $this>
-public function newQueryForRestoration(mixed $ids): Illuminate\Database\Eloquent\Builder
-@param (int | string | array<array-key, (int | string)>) $ids
-@return Builder<static>
-resolved @return Illuminate\Database\Eloquent\Builder<Nvl\Comments\Models\Comment>
-public static function ownershipDefinition(): Nvl\Support\Ownership\ValueObjects\OwnershipDefinition
 public function parent(): Illuminate\Database\Eloquent\Relations\BelongsTo
 @return BelongsTo<Comment, $this>
 resolved @return Illuminate\Database\Eloquent\Relations\BelongsTo<Nvl\Comments\Models\Comment, $this>
 public function reactions(): Illuminate\Database\Eloquent\Relations\HasMany
 @return HasMany<CommentReaction, $this>
 resolved @return Illuminate\Database\Eloquent\Relations\HasMany<Nvl\Comments\Models\CommentReaction, $this>
-public function refresh(): static
-public function refreshForUpdate(): static
 public function replies(): Illuminate\Database\Eloquent\Relations\HasMany
 @return HasMany<Comment, $this>
 resolved @return Illuminate\Database\Eloquent\Relations\HasMany<Nvl\Comments\Models\Comment, $this>
@@ -836,26 +820,12 @@ resolved @property Nvl\Comments\Enums\CommentVisibility $visibility
 ## Nvl\Comments\Models\CommentMention
 
 ```text
-final class Nvl\Comments\Models\CommentMention extends Illuminate\Database\Eloquent\Model implements Nvl\Support\Ownership\Contracts\Ownable
+final class Nvl\Comments\Models\CommentMention extends Illuminate\Database\Eloquent\Model
 public function comment(): Illuminate\Database\Eloquent\Relations\BelongsTo
 @return BelongsTo<Comment, $this>
 resolved @return Illuminate\Database\Eloquent\Relations\BelongsTo<Nvl\Comments\Models\Comment, $this>
-public function delete(): mixed
-@return ($this is Pivot ? (bool | int | null) : (bool | null))
-resolved @return ($this is Illuminate\Database\Eloquent\Relations\Pivot ? (bool | int | null) : (bool | null))
-public function fresh(mixed $with=[]): ?static
-@param (array<array-key, mixed> | string) $with
 public function getConnectionName(): ?string
 public function getTable(): string
-public function newQueryForRestoration(mixed $ids): Illuminate\Database\Eloquent\Builder
-@param (int | string | array<array-key, (int | string)>) $ids
-@return Builder<static>
-resolved @return Illuminate\Database\Eloquent\Builder<Nvl\Comments\Models\CommentMention>
-public static function ownershipDefinition(): Nvl\Support\Ownership\ValueObjects\OwnershipDefinition
-public function refresh(): static
-public function refreshForUpdate(): static
-public function save(array $options=[]): bool
-@param array<string, mixed> $options
 @property-read Comment $comment
 resolved @property-read Nvl\Comments\Models\Comment $comment
 @property string $comment_id
@@ -875,26 +845,12 @@ resolved @property Illuminate\Support\Carbon $updated_at
 ## Nvl\Comments\Models\CommentMetadataValue
 
 ```text
-final class Nvl\Comments\Models\CommentMetadataValue extends Illuminate\Database\Eloquent\Model implements Nvl\Support\Ownership\Contracts\Ownable
+final class Nvl\Comments\Models\CommentMetadataValue extends Illuminate\Database\Eloquent\Model
 public function comment(): Illuminate\Database\Eloquent\Relations\BelongsTo
 @return BelongsTo<Comment, $this>
 resolved @return Illuminate\Database\Eloquent\Relations\BelongsTo<Nvl\Comments\Models\Comment, $this>
-public function delete(): mixed
-@return ($this is Pivot ? (bool | int | null) : (bool | null))
-resolved @return ($this is Illuminate\Database\Eloquent\Relations\Pivot ? (bool | int | null) : (bool | null))
-public function fresh(mixed $with=[]): ?static
-@param (array<array-key, mixed> | string) $with
 public function getConnectionName(): ?string
 public function getTable(): string
-public function newQueryForRestoration(mixed $ids): Illuminate\Database\Eloquent\Builder
-@param (int | string | array<array-key, (int | string)>) $ids
-@return Builder<static>
-resolved @return Illuminate\Database\Eloquent\Builder<Nvl\Comments\Models\CommentMetadataValue>
-public static function ownershipDefinition(): Nvl\Support\Ownership\ValueObjects\OwnershipDefinition
-public function refresh(): static
-public function refreshForUpdate(): static
-public function save(array $options=[]): bool
-@param array<string, mixed> $options
 @property-read Comment $comment
 resolved @property-read Nvl\Comments\Models\Comment $comment
 @property string $comment_id
@@ -912,24 +868,12 @@ resolved @property Illuminate\Support\Carbon $updated_at
 ## Nvl\Comments\Models\CommentReaction
 
 ```text
-final class Nvl\Comments\Models\CommentReaction extends Illuminate\Database\Eloquent\Model implements Nvl\Support\Ownership\Contracts\Ownable
+final class Nvl\Comments\Models\CommentReaction extends Illuminate\Database\Eloquent\Model
 public function comment(): Illuminate\Database\Eloquent\Relations\BelongsTo
 @return BelongsTo<Comment, $this>
 resolved @return Illuminate\Database\Eloquent\Relations\BelongsTo<Nvl\Comments\Models\Comment, $this>
-public function delete(): mixed
-@return ($this is Pivot ? (bool | int | null) : (bool | null))
-resolved @return ($this is Illuminate\Database\Eloquent\Relations\Pivot ? (bool | int | null) : (bool | null))
-public function fresh(mixed $with=[]): ?static
-@param (array<array-key, mixed> | string) $with
 public function getConnectionName(): ?string
 public function getTable(): string
-public function newQueryForRestoration(mixed $ids): Illuminate\Database\Eloquent\Builder
-@param (int | string | array<array-key, (int | string)>) $ids
-@return Builder<static>
-resolved @return Illuminate\Database\Eloquent\Builder<Nvl\Comments\Models\CommentReaction>
-public static function ownershipDefinition(): Nvl\Support\Ownership\ValueObjects\OwnershipDefinition
-public function refresh(): static
-public function refreshForUpdate(): static
 public function save(array $options=[]): bool
 @param array<string, mixed> $options
 @property string $actor_id
@@ -950,24 +894,12 @@ resolved @property Illuminate\Support\Carbon $updated_at
 ## Nvl\Comments\Models\CommentReport
 
 ```text
-final class Nvl\Comments\Models\CommentReport extends Illuminate\Database\Eloquent\Model implements Nvl\Support\Ownership\Contracts\Ownable
+final class Nvl\Comments\Models\CommentReport extends Illuminate\Database\Eloquent\Model
 public function comment(): Illuminate\Database\Eloquent\Relations\BelongsTo
 @return BelongsTo<Comment, $this>
 resolved @return Illuminate\Database\Eloquent\Relations\BelongsTo<Nvl\Comments\Models\Comment, $this>
-public function delete(): mixed
-@return ($this is Pivot ? (bool | int | null) : (bool | null))
-resolved @return ($this is Illuminate\Database\Eloquent\Relations\Pivot ? (bool | int | null) : (bool | null))
-public function fresh(mixed $with=[]): ?static
-@param (array<array-key, mixed> | string) $with
 public function getConnectionName(): ?string
 public function getTable(): string
-public function newQueryForRestoration(mixed $ids): Illuminate\Database\Eloquent\Builder
-@param (int | string | array<array-key, (int | string)>) $ids
-@return Builder<static>
-resolved @return Illuminate\Database\Eloquent\Builder<Nvl\Comments\Models\CommentReport>
-public static function ownershipDefinition(): Nvl\Support\Ownership\ValueObjects\OwnershipDefinition
-public function refresh(): static
-public function refreshForUpdate(): static
 public function save(array $options=[]): bool
 @param array<string, mixed> $options
 @property-read Comment $comment
@@ -996,27 +928,13 @@ resolved @property Illuminate\Support\Carbon $updated_at
 ## Nvl\Comments\Models\CommentRevision
 
 ```text
-final class Nvl\Comments\Models\CommentRevision extends Illuminate\Database\Eloquent\Model implements Nvl\Support\Ownership\Contracts\Ownable
+final class Nvl\Comments\Models\CommentRevision extends Illuminate\Database\Eloquent\Model
 public const null UPDATED_AT=null
 public function comment(): Illuminate\Database\Eloquent\Relations\BelongsTo
 @return BelongsTo<Comment, $this>
 resolved @return Illuminate\Database\Eloquent\Relations\BelongsTo<Nvl\Comments\Models\Comment, $this>
-public function delete(): mixed
-@return ($this is Pivot ? (bool | int | null) : (bool | null))
-resolved @return ($this is Illuminate\Database\Eloquent\Relations\Pivot ? (bool | int | null) : (bool | null))
-public function fresh(mixed $with=[]): ?static
-@param (array<array-key, mixed> | string) $with
 public function getConnectionName(): ?string
 public function getTable(): string
-public function newQueryForRestoration(mixed $ids): Illuminate\Database\Eloquent\Builder
-@param (int | string | array<array-key, (int | string)>) $ids
-@return Builder<static>
-resolved @return Illuminate\Database\Eloquent\Builder<Nvl\Comments\Models\CommentRevision>
-public static function ownershipDefinition(): Nvl\Support\Ownership\ValueObjects\OwnershipDefinition
-public function refresh(): static
-public function refreshForUpdate(): static
-public function save(array $options=[]): bool
-@param array<string, mixed> $options
 @property string $body
 @property-read Comment $comment
 resolved @property-read Nvl\Comments\Models\Comment $comment
@@ -1039,7 +957,7 @@ resolved @property Nvl\Comments\Enums\CommentFormat $format
 
 ```text
 final readonly class Nvl\Comments\Services\CommentAttachments
-public function __construct(Nvl\Comments\Services\CommentAccessService $access, Nvl\Comments\Services\CommentMutationLock $locks, Nvl\Comments\Services\CommentReadService $reads, Nvl\Comments\Services\CommentTargetLocator $targets, Nvl\Support\Ownership\Contracts\OwnershipBoundary $boundary, Nvl\Support\Integrations\OptionalIntegration $integrations): mixed
+public function __construct(Nvl\Comments\Services\CommentAccessService $access, Nvl\Comments\Services\CommentMutationLock $locks, Nvl\Comments\Services\CommentReadService $reads, Nvl\Comments\Services\CommentTargetLocator $targets, Nvl\Support\Integrations\OptionalIntegration $integrations): mixed
 public function attach(Nvl\Comments\Models\Comment|string $comment, Nvl\Media\Models\Media|string $media, Illuminate\Contracts\Auth\Authenticatable|Nvl\Support\Enums\SystemActor $actor, Nvl\Comments\Enums\CommentAudience $audience=\Nvl\Comments\Enums\CommentAudience::Public): Nvl\Media\Models\MediaAssociation
 public function detach(Nvl\Comments\Models\Comment|string $comment, string $associationId, Illuminate\Contracts\Auth\Authenticatable|Nvl\Support\Enums\SystemActor $actor, Nvl\Comments\Enums\CommentAudience $audience=\Nvl\Comments\Enums\CommentAudience::Public): bool
 ```
@@ -1048,7 +966,7 @@ public function detach(Nvl\Comments\Models\Comment|string $comment, string $asso
 
 ```text
 final readonly class Nvl\Comments\Services\CommentHistoryMover
-public function __construct(Nvl\Support\OwnerRegistry $owners, Nvl\Support\Ownership\Contracts\OwnershipBoundary $boundary, Nvl\Comments\Services\CommentAccessService $access): mixed
+public function __construct(Nvl\Support\OwnerRegistry $owners, Nvl\Comments\Services\CommentAccessService $access): mixed
 public function moveMany(Illuminate\Contracts\Auth\Authenticatable|Nvl\Support\Enums\SystemActor $actor, string $sourceType, string $targetType, array $targets): array
 @param array<array-key, mixed> $targets
 @return array<array-key, int>
@@ -1092,7 +1010,7 @@ public function resolveReport(Nvl\Comments\Models\CommentReport|string $report, 
 
 ```text
 final readonly class Nvl\Comments\Services\CommentReactions
-public function __construct(Nvl\Comments\Services\CommentAccessService $access, Nvl\Comments\Services\CommentMutationLock $mutationLock, Nvl\Comments\Services\CommentReadService $reads, Nvl\Comments\Services\CommentTargetLocator $targets, Nvl\Support\Ownership\Contracts\OwnershipBoundary $boundary, Nvl\Support\Events\DomainEventDispatcher $domainEvents): mixed
+public function __construct(Nvl\Comments\Services\CommentAccessService $access, Nvl\Comments\Services\CommentMutationLock $mutationLock, Nvl\Comments\Services\CommentReadService $reads, Nvl\Comments\Services\CommentTargetLocator $targets, Nvl\Support\Events\DomainEventDispatcher $domainEvents): mixed
 public function add(Nvl\Comments\Models\Comment|string $comment, string $type, Illuminate\Contracts\Auth\Authenticatable|Nvl\Support\Enums\SystemActor $actor, Nvl\Comments\Enums\CommentAudience $audience=\Nvl\Comments\Enums\CommentAudience::Public): Nvl\Comments\Models\CommentReaction
 public function remove(Nvl\Comments\Models\Comment|string $comment, string $type, Illuminate\Contracts\Auth\Authenticatable|Nvl\Support\Enums\SystemActor $actor, Nvl\Comments\Enums\CommentAudience $audience=\Nvl\Comments\Enums\CommentAudience::Public): void
 ```
@@ -1101,7 +1019,7 @@ public function remove(Nvl\Comments\Models\Comment|string $comment, string $type
 
 ```text
 final readonly class Nvl\Comments\Services\CommentReader
-public function __construct(Nvl\Comments\Services\CommentAccessService $access, Nvl\Comments\Services\CommentBatchReader $batch, Nvl\Comments\Services\CommentReadService $reads, Nvl\Comments\Services\CommentTargetLocator $targets, Nvl\Comments\Services\CommentMetadataRegistry $metadata, Nvl\Support\Ownership\Contracts\OwnershipBoundary $boundary, Nvl\Comments\Services\CommentMentionProjectionFactory $projections): mixed
+public function __construct(Nvl\Comments\Services\CommentAccessService $access, Nvl\Comments\Services\CommentBatchReader $batch, Nvl\Comments\Services\CommentReadService $reads, Nvl\Comments\Services\CommentTargetLocator $targets, Nvl\Comments\Services\CommentMetadataRegistry $metadata, Nvl\Comments\Services\CommentMentionProjectionFactory $projections): mixed
 public function forOwners(array $owners, Illuminate\Contracts\Auth\Authenticatable|Nvl\Support\Enums\SystemActor|Nvl\Support\Enums\PublicActor $actor, Nvl\Comments\Enums\CommentAudience $audience=\Nvl\Comments\Enums\CommentAudience::Public, int $latestLimit=3): array
 @param list<Model> $owners
 resolved @param list<Illuminate\Database\Eloquent\Model> $owners
@@ -1142,7 +1060,7 @@ resolved @return array{schema_fingerprint: string, fingerprint: string, comments
 
 ```text
 final readonly class Nvl\Comments\Services\CommentWriter
-public function __construct(Nvl\Comments\Services\CommentAccessService $access, Nvl\Comments\Services\CommentContentGuard $guard, Nvl\Comments\Services\CommentDeletionWriter $deletions, Nvl\Comments\Services\CommentUpdateWriter $updates, Nvl\Comments\Services\CommentRichUpdateWriter $richUpdates, Nvl\Comments\Services\CommentRestorationWriter $restorations, Nvl\Comments\Services\CommentRevisionRestorer $revisions, Nvl\Comments\Services\CommentAnonymizer $anonymizer, Nvl\Comments\Services\CommentDocumentNormalizer $documents, Nvl\Comments\Services\CommentIdempotencyDigest $idempotency, Nvl\Comments\Services\CommentLifecycleGuard $lifecycle, Nvl\Comments\Services\CommentMentionWriter $mentions, Nvl\Comments\Services\CommentMetadataIndexWriter $metadataIndex, Nvl\Comments\Services\CommentMutationLock $mutationLock, Nvl\Comments\Services\CommentReadService $reads, Nvl\Comments\Services\CommentTargetLocator $targets, Nvl\Support\Ownership\Contracts\OwnershipBoundary $boundary, Nvl\Support\Events\DomainEventDispatcher $domainEvents): mixed
+public function __construct(Nvl\Comments\Services\CommentAccessService $access, Nvl\Comments\Services\CommentContentGuard $guard, Nvl\Comments\Services\CommentDeletionWriter $deletions, Nvl\Comments\Services\CommentUpdateWriter $updates, Nvl\Comments\Services\CommentRichUpdateWriter $richUpdates, Nvl\Comments\Services\CommentRestorationWriter $restorations, Nvl\Comments\Services\CommentRevisionRestorer $revisions, Nvl\Comments\Services\CommentAnonymizer $anonymizer, Nvl\Comments\Services\CommentDocumentNormalizer $documents, Nvl\Comments\Services\CommentIdempotencyDigest $idempotency, Nvl\Comments\Services\CommentLifecycleGuard $lifecycle, Nvl\Comments\Services\CommentMentionWriter $mentions, Nvl\Comments\Services\CommentMetadataIndexWriter $metadataIndex, Nvl\Comments\Services\CommentMutationLock $mutationLock, Nvl\Comments\Services\CommentReadService $reads, Nvl\Comments\Services\CommentTargetLocator $targets, Nvl\Support\Events\DomainEventDispatcher $domainEvents): mixed
 public function anonymize(Nvl\Comments\Models\Comment|string $comment, array $attributes, Illuminate\Contracts\Auth\Authenticatable|Nvl\Support\Enums\SystemActor $actor, Nvl\Comments\Enums\CommentAudience $audience=\Nvl\Comments\Enums\CommentAudience::Management): Nvl\Comments\Models\Comment
 @param array{expected_revision: int, reason: string} $attributes
 public function create(Illuminate\Database\Eloquent\Model $target, array $data, Illuminate\Contracts\Auth\Authenticatable|Nvl\Support\Enums\SystemActor|Nvl\Support\Enums\PublicActor $actor, Nvl\Comments\Enums\CommentAudience $audience=\Nvl\Comments\Enums\CommentAudience::Public): Nvl\Comments\Models\Comment

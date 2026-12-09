@@ -33,7 +33,6 @@ use Nvl\Media\Models\MediaAssociation;
 use Nvl\Media\Providers\MediaServiceProvider;
 use Nvl\Media\Services\MediaModelRegistry;
 use Nvl\Support\Integrations\OptionalIntegration;
-use Nvl\Support\Ownership\Contracts\OwnershipBoundary;
 
 /**
  * Audits denormalized counters and thread lineage with race-safe optional repairs.
@@ -51,7 +50,6 @@ final readonly class CommentStateReconciler
         private CommentDocumentNormalizer $documents,
         private CommentMentionWriter $mentions,
         private CommentMutationLock $mutationLock,
-        private OwnershipBoundary $boundary,
         private OptionalIntegration $integrations,
         private Application $app,
     ) {}
@@ -430,7 +428,7 @@ final readonly class CommentStateReconciler
                 ->all();
             $existingIds = $candidateIds === []
                 ? []
-                : $this->boundary->query(CommentModelRegistry::query(), 'comments.comments')
+                : CommentModelRegistry::query()
                     ->withTrashed()
                     ->whereIn((CommentModelRegistry::newInstance())->getKeyName(), $candidateIds)
                     ->pluck((CommentModelRegistry::newInstance())->getKeyName())
@@ -457,7 +455,7 @@ final readonly class CommentStateReconciler
      */
     private function query(?Model $target, int $maximumDepth): Builder
     {
-        $query = $this->boundary->query(CommentModelRegistry::query(), 'comments.comments')
+        $query = CommentModelRegistry::query()
             ->withTrashed()
             ->with('mentions')
             ->with('metadataValues')
@@ -493,7 +491,7 @@ final readonly class CommentStateReconciler
      */
     private function replyCounts(Collection $comments): array
     {
-        $counts = $this->boundary->query(CommentModelRegistry::query(), 'comments.comments')
+        $counts = CommentModelRegistry::query()
             ->whereIn('parent_id', $comments->modelKeys())
             ->selectRaw('parent_id, count(*) as reply_count')
             ->groupBy('parent_id')
@@ -669,7 +667,7 @@ final readonly class CommentStateReconciler
             function () use ($comment, $expectedDocument): bool {
                 return DB::connection($comment->getConnectionName())->transaction(
                     function () use ($comment, $expectedDocument): bool {
-                        $current = $this->boundary->query(CommentModelRegistry::query(), 'comments.comments')
+                        $current = CommentModelRegistry::query()
                             ->withTrashed()
                             ->with('mentions')
                             ->whereKey($comment->id)
@@ -722,7 +720,7 @@ final readonly class CommentStateReconciler
      */
     private function orphanMentionRows(): int
     {
-        return $this->boundary->query(CommentMention::query(), 'comments.mentions')->whereDoesntHave('comment')->count();
+        return CommentMention::query()->whereDoesntHave('comment')->count();
     }
 
     /**
@@ -836,7 +834,7 @@ final readonly class CommentStateReconciler
             return [$mismatchedCommentIds, $mismatches];
         }
 
-        $reactions = $this->boundary->query(CommentReaction::query(), 'comments.reactions')
+        $reactions = CommentReaction::query()
             ->whereIn('comment_id', $commentIds)
             ->get([
                 'comment_id',
@@ -867,7 +865,7 @@ final readonly class CommentStateReconciler
             $mismatches++;
         }
 
-        $reports = $this->boundary->query(CommentReport::query(), 'comments.reports')
+        $reports = CommentReport::query()
             ->whereIn('comment_id', $commentIds)
             ->get([
                 'comment_id',
@@ -1204,7 +1202,7 @@ final readonly class CommentStateReconciler
             $grammar->wrap($association->qualifyColumn('associable_id')),
             $driver,
         );
-        $query = $this->boundary->query(CommentModelRegistry::query(), 'comments.comments')
+        $query = CommentModelRegistry::query()
             ->withTrashed()
             ->selectRaw('1')
             ->whereRaw(new TextColumnComparison(
@@ -1316,7 +1314,7 @@ final readonly class CommentStateReconciler
         $repaired = $this->mutationLock->execute(
             $comment->id,
             function () use ($comment, $updates): bool {
-                $query = $this->boundary->query(CommentModelRegistry::query(), 'comments.comments')->withTrashed()->whereKey($comment->id);
+                $query = CommentModelRegistry::query()->withTrashed()->whereKey($comment->id);
 
                 foreach (array_keys($updates) as $column) {
                     $original = $comment->getRawOriginal($column);
@@ -1410,7 +1408,7 @@ final readonly class CommentStateReconciler
                 $comment->id,
                 fn (): bool => DB::connection((CommentModelRegistry::newInstance())->getConnectionName())
                     ->transaction(function () use ($comment): bool {
-                        $locked = $this->boundary->query(CommentModelRegistry::query(), 'comments.comments')
+                        $locked = CommentModelRegistry::query()
                             ->withTrashed()
                             ->whereKey($comment->id)
                             ->lockForUpdate()

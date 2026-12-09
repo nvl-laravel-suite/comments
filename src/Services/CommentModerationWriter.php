@@ -16,7 +16,6 @@ use Nvl\Comments\Exceptions\StaleCommentException;
 use Nvl\Comments\Models\Comment;
 use Nvl\Comments\Support\CommentsConfiguration;
 use Nvl\Support\Events\DomainEventDispatcher;
-use Nvl\Support\Ownership\Contracts\OwnershipBoundary;
 
 /**
  * Applies an explicit moderation state and pin transition.
@@ -31,7 +30,6 @@ final readonly class CommentModerationWriter
         private CommentMutationLock $mutationLock,
         private CommentReadService $reads,
         private CommentTargetLocator $targets,
-        private OwnershipBoundary $boundary,
         private DomainEventDispatcher $domainEvents,
     ) {}
 
@@ -93,7 +91,7 @@ final readonly class CommentModerationWriter
                         && $comment->moderated_by === $actor->id
                         && $comment->moderation_reason === $data['reason']
                         && $comment->moderated_at !== null) {
-                        return $this->boundary->query(CommentModelRegistry::query(), 'comments.comments')
+                        return CommentModelRegistry::query()
                             ->withTrashed()
                             ->findOrFail($comment->id);
                     }
@@ -134,7 +132,7 @@ final readonly class CommentModerationWriter
                         $actor,
                     ), $comment->getConnection());
 
-                    return $this->boundary->query(CommentModelRegistry::query(), 'comments.comments')
+                    return CommentModelRegistry::query()
                         ->withTrashed()
                         ->findOrFail($comment->id);
                 }, attempts: CommentsConfiguration::positiveInteger(

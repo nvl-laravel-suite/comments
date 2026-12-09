@@ -380,7 +380,7 @@ it('rejects protected creation attributes before persisting a comment', function
     expect(fn () => app(CommentWriter::class)->create($target, ['body' => 'Denied', $field => 'forged'], $actor))
         ->toThrow(InvalidCommentMutationException::class);
     expect(Comment::query()->count())->toBe(0);
-})->with(['actor_id', 'owner_scope_key', 'revision', 'status']);
+})->with(['actor_id', 'revision', 'status']);
 
 it('publishes comment facts after the host commit and discards rolled back facts', function (): void {
     $target = TestCommentTarget::create(['name' => 'Article']);

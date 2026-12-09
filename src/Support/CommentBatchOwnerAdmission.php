@@ -7,21 +7,14 @@ namespace Nvl\Comments\Support;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Model;
 use Nvl\Comments\Exceptions\CommentBatchReadException;
-use Nvl\Comments\Ownership\CommentsOwnership;
 use Nvl\Comments\Relations\TextColumnComparison;
 use Nvl\Comments\Services\CommentModelRegistry;
 use Nvl\Support\Owners\OwnerBatch;
 use Nvl\Support\Owners\OwnerIdentity;
-use Nvl\Support\Ownership\Contracts\OwnershipBoundary;
-use Nvl\Support\Ownership\Exceptions\OwnershipViolation;
-use Nvl\Support\Ownership\Services\OwnershipResourceRegistry;
 
-/** Reloads finite owners through canonical host and tenant scopes before package SQL. */
+/** Reloads finite owners through canonical host scopes before package SQL. */
 final readonly class CommentBatchOwnerAdmission
 {
-    /** Retain the active ownership runtime and explicit host target allowlist. */
-    public function __construct(private OwnershipBoundary $boundary, private OwnershipResourceRegistry $ownershipResources) {}
-
     /** Canonically admit complete input with one scoped reload per concrete class. */
     public function admit(OwnerBatch $input): OwnerBatch
     {
@@ -76,16 +69,10 @@ final readonly class CommentBatchOwnerAdmission
             || $owner->getRawOriginal($owner->getKeyName()) !== $owner->getKey()) {
             throw new CommentBatchReadException('Comment owners must retain their canonical table, connection and key.');
         }
-        if (CommentsOwnership::declared()) {
-            $key = CommentsOwnership::resource($prototype);
-            if (! in_array($key, $this->ownershipResources->get('comments.comments')->parents(), true)) {
-                throw new OwnershipViolation('Comment targets require their explicit parent resource.');
-            }
-        }
     }
 
     /**
-     * Retain mandatory registered ownership even if callers remove host global scopes.
+     * Retain canonical host query scoping.
      *
      * @template T of Model
      *
@@ -94,10 +81,6 @@ final readonly class CommentBatchOwnerAdmission
      */
     public function scope(Builder $query): Builder
     {
-        if (CommentsOwnership::active()) {
-            return $this->boundary->query($query, CommentsOwnership::resource($query->getModel()));
-        }
-
         return $query;
     }
 

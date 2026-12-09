@@ -15,8 +15,6 @@ use Nvl\Comments\Enums\CommentFormat;
 use Nvl\Comments\Services\CommentModelRegistry;
 use Nvl\Comments\Support\CommentsConfiguration;
 use Nvl\Support\Config\PackageStorage;
-use Nvl\Support\Ownership\Contracts\Ownable;
-use Nvl\Support\Ownership\Traits\HasOwnership;
 
 /**
  * Immutable snapshot of comment content before an edit.
@@ -37,12 +35,11 @@ use Nvl\Support\Ownership\Traits\HasOwnership;
  *
  * @api
  */
-final class CommentRevision extends Model implements Ownable
+final class CommentRevision extends Model
 {
     /** @use HasFactory<CommentRevisionFactory> */
     use HasFactory;
 
-    use HasOwnership;
     use HasUuids;
 
     public const null UPDATED_AT = null;

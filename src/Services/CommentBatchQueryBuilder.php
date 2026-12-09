@@ -17,17 +17,16 @@ use Nvl\Comments\Relations\TextColumnComparison;
 use Nvl\Comments\Support\CommentBatchOwnerAdmission;
 use Nvl\Comments\Support\CommentIdentity;
 use Nvl\Support\Owners\OwnerBatch;
-use Nvl\Support\Ownership\Contracts\OwnershipBoundary;
 
 /**
- * Composes mandatory ownership/deletion predicates around nested SQL authorization.
+ * Composes mandatory deletion predicates around nested SQL authorization.
  *
  * @internal
  */
 final readonly class CommentBatchQueryBuilder
 {
-    /** Retain active package ownership and canonical host admission. */
-    public function __construct(private OwnershipBoundary $boundary, private CommentBatchOwnerAdmission $owners) {}
+    /** Retain canonical host admission. */
+    public function __construct(private CommentBatchOwnerAdmission $owners) {}
 
     /**
      * Build the identical visible set used by aggregate counts and ranked latest rows.
@@ -134,7 +133,7 @@ final readonly class CommentBatchQueryBuilder
     }
 
     /**
-     * Preserve package tenant ownership and nondeleted rows for every audience.
+     * Preserve nondeleted rows for every audience.
      *
      * @return Builder<Comment>
      */
@@ -145,7 +144,7 @@ final readonly class CommentBatchQueryBuilder
             throw new CommentBatchReadException('Comment batch reads require SQLite or PostgreSQL window-query support.');
         }
 
-        $query = $this->boundary->query($query, 'comments.comments')->whereNull($query->getModel()->qualifyColumn('deleted_at'));
+        $query = $query->whereNull($query->getModel()->qualifyColumn('deleted_at'));
         if ($audience !== CommentAudience::Management) {
             $query->where('status_hash', '!=', CommentIdentity::value('comment-status', CommentStatus::Flagged));
         }

@@ -17,7 +17,6 @@ use Nvl\Comments\Support\CommentIdentity;
 use Nvl\Comments\Support\CommentsConfiguration;
 use Nvl\Support\Enums\SystemActor;
 use Nvl\Support\Events\DomainEventDispatcher;
-use Nvl\Support\Ownership\Contracts\OwnershipBoundary;
 
 /**
  * Idempotently enables or removes one configured reaction type.
@@ -31,7 +30,6 @@ final readonly class CommentReactions
         private CommentMutationLock $mutationLock,
         private CommentReadService $reads,
         private CommentTargetLocator $targets,
-        private OwnershipBoundary $boundary,
         private DomainEventDispatcher $domainEvents,
     ) {}
 
@@ -117,7 +115,7 @@ final readonly class CommentReactions
                         $audience,
                         asNotFound: $audience !== CommentAudience::Management,
                     );
-                    $reaction = $this->boundary->query(CommentReaction::query(), 'comments.reactions')->where([
+                    $reaction = CommentReaction::query()->where([
                         'comment_id' => $comment->id,
                         'actor_identity_hash' => $actorIdentityHash,
                         'type_hash' => $typeHash,
@@ -162,7 +160,7 @@ final readonly class CommentReactions
                         }
 
                         $reaction = null;
-                        $this->boundary->query(CommentModelRegistry::query(), 'comments.comments')
+                        CommentModelRegistry::query()
                             ->whereKey($comment->id)
                             ->where('reaction_count', '>', 0)
                             ->decrement('reaction_count');

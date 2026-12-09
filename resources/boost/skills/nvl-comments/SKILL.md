@@ -30,7 +30,7 @@ routes, requests, resources, actor presentation, editor UI and frontend types.
 Register stable target aliases and `CommentTargetResolver` implementations in
 `nvl-comments.targets`. Keep target class/owner capability registration server-owned.
 Services reload actor, target and comment facts on writer connections with host
-scopes and native Ownership intact; submitted identities never establish authority.
+scopes intact; submitted identities never establish authority.
 
 Choose `CommentAuthorization`, `CommentQueryScope` and `CommentBatchQueryScope`
 together. Imperative permission checks do not replace SQL visibility predicates.
@@ -69,7 +69,7 @@ Media permissions and slots. Ordinary comments work without Media.
 
 Select `nvl-comments.models.comment` before boot with a concrete Comment subclass.
 Keep native UUIDs, casts, rich-document/content hooks and configured storage.
-Ownership is unscoped or inherited through canonical `commentable`; fixed history,
+Fixed history,
 reports and reaction models are not replaceable roots. Added columns need host migrations.
 
 Keep mutation locks, source-connection transactions, revisions, idempotency digests,

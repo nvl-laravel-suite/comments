@@ -14,8 +14,6 @@ use Nvl\Comments\Definitions\Tables\CommentsTables;
 use Nvl\Comments\Services\CommentModelRegistry;
 use Nvl\Comments\Support\CommentsConfiguration;
 use Nvl\Support\Config\PackageStorage;
-use Nvl\Support\Ownership\Contracts\Ownable;
-use Nvl\Support\Ownership\Traits\HasOwnership;
 
 /**
  * Current normalized reference to one registered application resource.
@@ -36,12 +34,11 @@ use Nvl\Support\Ownership\Traits\HasOwnership;
  *
  * @nvl-consumer-read id
  */
-final class CommentMention extends Model implements Ownable
+final class CommentMention extends Model
 {
     /** @use HasFactory<CommentMentionFactory> */
     use HasFactory;
 
-    use HasOwnership;
     use HasUuids;
 
     /** @var list<string> */

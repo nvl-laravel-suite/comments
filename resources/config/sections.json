@@ -12,7 +12,6 @@
                 "migrations.enabled",
                 "models.comment",
                 "mutation_lock.enabled",
-                "ownership.target_resources",
                 "tables.comments",
                 "tables.mentions",
                 "tables.metadata_values",

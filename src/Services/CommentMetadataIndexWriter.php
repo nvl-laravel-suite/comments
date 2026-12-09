@@ -8,7 +8,6 @@ use Illuminate\Support\Str;
 use Nvl\Comments\Exceptions\InvalidCommentMutationException;
 use Nvl\Comments\Models\Comment;
 use Nvl\Comments\Models\CommentMetadataValue;
-use Nvl\Support\Ownership\Contracts\OwnershipBoundary;
 
 /**
  * Synchronizes the hash-only registered metadata index.
@@ -22,7 +21,6 @@ final readonly class CommentMetadataIndexWriter
      */
     public function __construct(
         private CommentMetadataRegistry $registry,
-        private OwnershipBoundary $boundary,
     ) {}
 
     /**
@@ -34,7 +32,7 @@ final readonly class CommentMetadataIndexWriter
      */
     public function synchronize(Comment $comment, ?array $metadata): void
     {
-        $this->boundary->query(CommentMetadataValue::query(), 'comments.metadata')
+        CommentMetadataValue::query()
             ->where('comment_id', $comment->id)->delete();
         $rows = $this->registry->indexRows($metadata);
 
@@ -46,7 +44,6 @@ final readonly class CommentMetadataIndexWriter
         $records = array_map(
             fn (array $row): array => [
                 'id' => (string) Str::uuid(),
-                ...$this->boundary->attributes('comments.metadata'),
                 'comment_id' => $comment->id,
                 ...$row,
                 'created_at' => $timestamp,
@@ -55,7 +52,7 @@ final readonly class CommentMetadataIndexWriter
             $rows,
         );
 
-        $this->boundary->query(CommentMetadataValue::query(), 'comments.metadata')->insert($records);
+        CommentMetadataValue::query()->insert($records);
     }
 
     /**
@@ -63,7 +60,7 @@ final readonly class CommentMetadataIndexWriter
      */
     public function delete(Comment $comment): void
     {
-        $this->boundary->query(CommentMetadataValue::query(), 'comments.metadata')
+        CommentMetadataValue::query()
             ->where('comment_id', $comment->id)->delete();
     }
 }

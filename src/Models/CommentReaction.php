@@ -15,8 +15,6 @@ use Nvl\Comments\Services\CommentModelRegistry;
 use Nvl\Comments\Support\CommentIdentity;
 use Nvl\Comments\Support\CommentsConfiguration;
 use Nvl\Support\Config\PackageStorage;
-use Nvl\Support\Ownership\Contracts\Ownable;
-use Nvl\Support\Ownership\Traits\HasOwnership;
 
 /**
  * One actor's idempotent reaction type on a comment.
@@ -34,12 +32,11 @@ use Nvl\Support\Ownership\Traits\HasOwnership;
  *
  * @api
  */
-final class CommentReaction extends Model implements Ownable
+final class CommentReaction extends Model
 {
     /** @use HasFactory<CommentReactionFactory> */
     use HasFactory;
 
-    use HasOwnership { save as private saveOwned; }
     use HasUuids;
 
     /** @var list<string> */
@@ -64,7 +61,7 @@ final class CommentReaction extends Model implements Ownable
             CommentIdentity::value('reaction-type', $this->type),
         );
 
-        return $this->saveOwned($options);
+        return parent::save($options);
     }
 
     public function getTable(): string

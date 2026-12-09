@@ -16,8 +16,6 @@ use Nvl\Comments\Services\CommentModelRegistry;
 use Nvl\Comments\Support\CommentIdentity;
 use Nvl\Comments\Support\CommentsConfiguration;
 use Nvl\Support\Config\PackageStorage;
-use Nvl\Support\Ownership\Contracts\Ownable;
-use Nvl\Support\Ownership\Traits\HasOwnership;
 
 /**
  * One actor's reviewable report against a comment.
@@ -41,12 +39,11 @@ use Nvl\Support\Ownership\Traits\HasOwnership;
  *
  * @api
  */
-final class CommentReport extends Model implements Ownable
+final class CommentReport extends Model
 {
     /** @use HasFactory<CommentReportFactory> */
     use HasFactory;
 
-    use HasOwnership { save as private saveOwned; }
     use HasUuids;
 
     /** @var list<string> */
@@ -85,7 +82,7 @@ final class CommentReport extends Model implements Ownable
             CommentIdentity::value('report-status', $this->status),
         );
 
-        return $this->saveOwned($options);
+        return parent::save($options);
     }
 
     /**

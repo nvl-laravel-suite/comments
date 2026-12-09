@@ -9,9 +9,7 @@ use Illuminate\Database\Eloquent\Model;
 use InvalidArgumentException;
 use Nvl\Comments\Contracts\CommentTargetResolver;
 use Nvl\Comments\Exceptions\CommentTargetNotFoundException;
-use Nvl\Comments\Ownership\CommentsOwnership;
 use Nvl\Support\OwnerRegistry;
-use Nvl\Support\Ownership\Contracts\OwnershipBoundary;
 
 /**
  * Allowlist for API-visible comment target aliases.
@@ -29,7 +27,6 @@ final class CommentTargetRegistry
     /** Create the package resolver registry with canonical target identity. */
     public function __construct(
         private readonly Container $container,
-        private readonly OwnershipBoundary $boundary,
         private readonly OwnerRegistry $identities,
     ) {}
 
@@ -75,10 +72,6 @@ final class CommentTargetRegistry
 
         if ($expectedModel !== null && $target::class !== $expectedModel) {
             throw new InvalidArgumentException("Comments resolver [{$alias}] returned a different shared owner model.");
-        }
-
-        if (CommentsOwnership::active()) {
-            $this->boundary->assertRecord($target, CommentsOwnership::resource($target));
         }
 
         return $target;

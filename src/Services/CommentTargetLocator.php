@@ -9,10 +9,8 @@ use Illuminate\Database\Eloquent\Relations\Relation;
 use Nvl\Comments\Exceptions\CommentTargetNotFoundException;
 use Nvl\Comments\Exceptions\InvalidCommentMutationException;
 use Nvl\Comments\Models\Comment;
-use Nvl\Comments\Ownership\CommentsOwnership;
 use Nvl\Comments\Support\CommentIdentity;
 use Nvl\Comments\Support\CommentTargetIdentifier;
-use Nvl\Support\Ownership\Contracts\OwnershipBoundary;
 
 /**
  * Resolves a comment's canonical target on the target model's own connection.
@@ -21,10 +19,6 @@ use Nvl\Support\Ownership\Contracts\OwnershipBoundary;
  */
 final readonly class CommentTargetLocator
 {
-    public function __construct(
-        private OwnershipBoundary $boundary,
-    ) {}
-
     /**
      * Reload a supplied target on its declared connection before evaluating policy attributes.
      */
@@ -34,12 +28,7 @@ final readonly class CommentTargetLocator
         $prototype = new ($target::class);
         $lookupKey = CommentTargetIdentifier::lookupKey($prototype, $target->getKey());
 
-        $query = $prototype->newQuery()->useWritePdo();
-        if (CommentsOwnership::active()) {
-            $query = $this->boundary->query($query, CommentsOwnership::resource($prototype));
-        }
-
-        return $query->find($lookupKey)
+        return $prototype->newQuery()->useWritePdo()->find($lookupKey)
             ?? throw CommentTargetNotFoundException::forIdentifier(
                 $prototype->getMorphClass(),
                 (string) $lookupKey,
@@ -91,11 +80,7 @@ final readonly class CommentTargetLocator
             );
         }
 
-        $query = $prototype->newQuery()->useWritePdo();
-        if (CommentsOwnership::active()) {
-            $query = $this->boundary->query($query, CommentsOwnership::resource($prototype));
-        }
-        $target = $query->find($lookupKey);
+        $target = $prototype->newQuery()->useWritePdo()->find($lookupKey);
 
         if (! $target instanceof Model) {
             throw CommentTargetNotFoundException::forIdentifier(

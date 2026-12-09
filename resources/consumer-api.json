@@ -422,7 +422,6 @@
             "file": "src/Events/CommentChanged.php",
             "methods": [
                 "__construct",
-                "ownershipJobEnvelope",
                 "schemaVersion"
             ],
             "properties": [
@@ -441,7 +440,6 @@
             "file": "src/Events/CommentMentionsChanged.php",
             "methods": [
                 "__construct",
-                "ownershipJobEnvelope",
                 "schemaVersion"
             ],
             "properties": [
@@ -460,7 +458,6 @@
             "file": "src/Events/CommentReactionChanged.php",
             "methods": [
                 "__construct",
-                "ownershipJobEnvelope",
                 "schemaVersion"
             ],
             "properties": [
@@ -477,7 +474,6 @@
             "file": "src/Events/CommentReported.php",
             "methods": [
                 "__construct",
-                "ownershipJobEnvelope",
                 "schemaVersion"
             ],
             "properties": [
@@ -648,20 +644,14 @@
             "methods": [
                 "attachmentAssociations",
                 "commentable",
-                "delete",
                 "forceDelete",
-                "fresh",
                 "getConnectionName",
                 "getTable",
                 "mediaAssociations",
                 "mentions",
                 "metadataValues",
-                "newQueryForRestoration",
-                "ownershipDefinition",
                 "parent",
                 "reactions",
-                "refresh",
-                "refreshForUpdate",
                 "replies",
                 "reports",
                 "resolveRouteBinding",
@@ -743,15 +733,8 @@
             "file": "src/Models/CommentMention.php",
             "methods": [
                 "comment",
-                "delete",
-                "fresh",
                 "getConnectionName",
-                "getTable",
-                "newQueryForRestoration",
-                "ownershipDefinition",
-                "refresh",
-                "refreshForUpdate",
-                "save"
+                "getTable"
             ],
             "properties": [
                 "comment",
@@ -773,15 +756,8 @@
             "file": "src/Models/CommentMetadataValue.php",
             "methods": [
                 "comment",
-                "delete",
-                "fresh",
                 "getConnectionName",
-                "getTable",
-                "newQueryForRestoration",
-                "ownershipDefinition",
-                "refresh",
-                "refreshForUpdate",
-                "save"
+                "getTable"
             ],
             "properties": [
                 "comment",
@@ -801,14 +777,8 @@
             "file": "src/Models/CommentReaction.php",
             "methods": [
                 "comment",
-                "delete",
-                "fresh",
                 "getConnectionName",
                 "getTable",
-                "newQueryForRestoration",
-                "ownershipDefinition",
-                "refresh",
-                "refreshForUpdate",
                 "save"
             ],
             "properties": [
@@ -830,14 +800,8 @@
             "file": "src/Models/CommentReport.php",
             "methods": [
                 "comment",
-                "delete",
-                "fresh",
                 "getConnectionName",
                 "getTable",
-                "newQueryForRestoration",
-                "ownershipDefinition",
-                "refresh",
-                "refreshForUpdate",
                 "save"
             ],
             "properties": [
@@ -865,15 +829,8 @@
             "file": "src/Models/CommentRevision.php",
             "methods": [
                 "comment",
-                "delete",
-                "fresh",
                 "getConnectionName",
-                "getTable",
-                "newQueryForRestoration",
-                "ownershipDefinition",
-                "refresh",
-                "refreshForUpdate",
-                "save"
+                "getTable"
             ],
             "properties": [
                 "body",
