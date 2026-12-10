@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 use Illuminate\Database\Schema\Blueprint;
 use Illuminate\Support\Facades\Schema;
+use Nvl\Comments\Contracts\CommentAuthorization;
 use Nvl\Comments\Definitions\Tables\CommentsTables;
 use Nvl\Comments\Exceptions\CommentMutationLockConfigurationException;
 use Nvl\Comments\Models\Comment;
@@ -35,11 +36,24 @@ it('rejects invalid published mutation lock stores', function (mixed $store): vo
 it('inspects the native package without HTTP route or DTO bindings', function (): void {
     $checks = app(CommentsDoctor::class)->inspect();
 
+    expect($checks)->toHaveKey('authorization.ready');
+    expect($checks['authorization.ready'])->toBeTrue();
     expect($checks)->toHaveKey('query_scope.ready');
     expect($checks['query_scope.ready'])->toBeTrue();
     expect($checks['healthy'])->toBeTrue();
     expect($checks)->not->toHaveKey('actor_resolver.ready');
     expect($checks)->not->toHaveKey('routes.public_ready');
+});
+
+it('reports unhealthy when CommentAuthorization fails to resolve', function (): void {
+    app()->bind(CommentAuthorization::class, static function (): never {
+        throw new RuntimeException('Broken authorization binding.');
+    });
+
+    $checks = app(CommentsDoctor::class)->inspect();
+
+    expect($checks['authorization.ready'])->toBeFalse()
+        ->and($checks['healthy'])->toBeFalse();
 });
 
 it('renders the native doctor report and honors strict readiness', function (): void {

@@ -2,9 +2,13 @@
 
 Sections are ordered newest first. Each heading names the release its instructions belong to; class, command and configuration names under a heading are the ones that release shipped.
 
+## 8.0.0
+
+Requires `nvl/core` `^8.0` and, when installed, `nvl/media` `^8.0`. Multi-tenant ownership integration (`nvl/ownership`) and `nvl-comments.ownership.*` configuration have been removed.
+
 ## Unreleased
 
-When `nvl/media` is installed, Comments now requires `nvl/media` 7.3.0 or later (Composer conflicts with `<7.3.0`). Attachments take Media's collection and asset locks through `MediaAttachments::lockForAttachment()` before locking rows, and force-deleting trashed comments relies on Media accepting a soft-deleted owner. Upgrade Media together with Comments.
+When `nvl/media` is installed, Comments requires `nvl/media` `^8.0`. Attachments take Media's collection and asset locks through `MediaAttachments::lockForAttachment()` before locking rows, and force-deleting trashed comments relies on Media accepting a soft-deleted owner. Upgrade Media together with Comments.
 
 The package now requires the `dom` and `libxml` PHP extensions, which `HtmlCommentCodec` uses. No code or schema change is needed.
 
@@ -56,7 +60,7 @@ Retired in 7.0, with no compatibility layer:
 
 - Package Actions, the `*Contract` workflow interfaces, transport DTOs (`PublicCommentData`, `MemberCommentData`, `CommentManagementData`, `LatestCommentSummaryData`), package HTTP routes and `nvl-comments.routes.*`, signed attachment delivery and generated frontend types.
 - `CommentActorResolver` and `CommentAuthorPresenter`. Pass the actor explicitly to every service call: a persisted `Authenticatable` model, `SystemActor::Background`, or `PublicActor::Anonymous`.
-- The Tenancy bridge and `nvl-comments.tenancy.*`. Isolation is provided by the optional `nvl/ownership` package; declare comment targets in `nvl-comments.ownership.target_resources`.
+- The Tenancy bridge and `nvl-comments.tenancy.*`.
 - The `nvl:schema:*` commands. Complete the schema identity step described under 5.0.0 on the 6.x line before upgrading.
 
 Replace them with host-owned routes, requests and resources around the native services documented in [README.md](README.md): `CommentWriter`, `CommentReader`, `CommentReactions`, `CommentModeration`, `CommentMentions` and `CommentAttachments`. Bind `CommentAuthorization`, `CommentQueryScope` and `CommentBatchQueryScope` for host policy. Models remain ordinary Eloquent models; raw models returned by mutations carry stored actor identity and belong only in trusted code.

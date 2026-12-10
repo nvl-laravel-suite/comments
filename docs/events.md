@@ -26,7 +26,7 @@ Facts follow successful mutation branches; unchanged rich-body/mention differenc
 
 CommentMentionsChanged validates list members and hard bounds at construction; mention array members contain scalar identities.
 
-Actor/owner identifiers do not grant access. Listeners must preserve the captured ownership and apply their own authorization when reading storage. Readonly payload fields and native value objects are schema facts; public constructors with mixed arrays do not create a new recursive sanitization boundary. Package producer shapes are documented below; hosts must not attach models, mutable service objects or private arbitrary data.
+Actor/owner identifiers do not grant access. Listeners must apply their own authorization when reading storage. Readonly payload fields and native value objects are schema facts; public constructors with mixed arrays do not create a new recursive sanitization boundary. Package producer shapes are documented below; hosts must not attach models, mutable service objects or private arbitrary data.
 
 ## Canonical events
 
@@ -41,7 +41,7 @@ Comment actor facts use a native `{type, id, system}` array. Mention changes are
 
 ## Deferred acceptance checks
 
-Final testing must compare catalog types/defaults/aliases with actual classes, recursively inspect producer payloads, and prove source outer commit, nested rollback, unrelated connection independence and retry behavior without an uncommitted test-harness transaction. Where applicable it must cover cached/queued listeners, canonical fakes, ownership capture, package no-op guards and observational failure containment. This document does not report those checks as passing.
+Final testing must compare catalog types/defaults/aliases with actual classes, recursively inspect producer payloads, and prove source outer commit, nested rollback, unrelated connection independence and retry behavior without an uncommitted test-harness transaction. Where applicable it must cover cached/queued listeners, canonical fakes, package no-op guards and observational failure containment. This document does not report those checks as passing.
 
 ## Consumer event assertions
 

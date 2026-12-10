@@ -9,7 +9,7 @@ use Illuminate\Database\Eloquent\Relations\Relation;
 use InvalidArgumentException;
 
 /**
- * Checks fixture identities against native persistence and tenant admission.
+ * Checks fixture identities against native persistence.
  *
  * @internal
  */

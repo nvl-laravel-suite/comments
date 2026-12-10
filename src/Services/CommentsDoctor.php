@@ -1005,8 +1005,10 @@ final class CommentsDoctor
         $requiredChecks[] = $mutationLockConfigurationReady;
         $requiredChecks[] = $mutationLockReady;
 
-        $authorization = $this->authorization($container);
-        $queryScope = $this->queryScope($container);
+        $authorizationReady = $this->contractReady($container, CommentAuthorization::class);
+        $checks['authorization.ready'] = $authorizationReady;
+        $requiredChecks[] = $authorizationReady;
+
         $queryScopeReady = $this->contractReady($container, CommentQueryScope::class);
         $checks['query_scope.ready'] = $queryScopeReady;
         $requiredChecks[] = $queryScopeReady;
@@ -1474,30 +1476,6 @@ final class CommentsDoctor
         }
 
         return true;
-    }
-
-    /**
-     * Resolve the active authorization boundary without making the command fail hard.
-     */
-    private function authorization(Container $container): ?CommentAuthorization
-    {
-        try {
-            return $container->make(CommentAuthorization::class);
-        } catch (Throwable) {
-            return null;
-        }
-    }
-
-    /**
-     * Resolve the active trusted read scope without making diagnostics fail hard.
-     */
-    private function queryScope(Container $container): ?CommentQueryScope
-    {
-        try {
-            return $container->make(CommentQueryScope::class);
-        } catch (Throwable) {
-            return null;
-        }
     }
 
     /**
